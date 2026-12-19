@@ -189,3 +189,29 @@ def test_one_apps_steps_run_in_order_and_apps_at_once():
     assert [ok for _s, ok, _n in results] == [True, True, True]
     browser = [new for app, new in order if app == "vivaldi_vivaldi-stable"]
     assert browser == [False, True]
+
+
+@pytest.mark.parametrize("text, wanted", [
+    ("minimiza tudo", True), ("Minimiza todos os programas", True), ("minimize todas as janelas", True),
+    ("mostra a área de trabalho", True), ("minimize everything", True), ("show the desktop", True),
+    ("hide all windows", True), ("minimiza o navegador", False), ("abre a área de trabalho", False),
+    ("salva na área de trabalho", False),
+])
+def test_minimizing_everything(text, wanted):
+    from pombagira.commands import asks_minimize_all
+    assert asks_minimize_all(text) == wanted
+
+
+@pytest.mark.parametrize("text, way", [
+    ("volta", "back"), ("Volta.", "back"), ("voltar", "back"), ("volta pra página anterior", "back"),
+    ("página anterior", "back"), ("go back", "back"), ("avança", "forward"), ("go forward", "forward"),
+    ("volta pro navegador", None), ("volta pro editor de texto", None), ("volta o arquivo", None),
+])
+def test_back_and_forward_in_the_browser(text, way):
+    from pombagira.commands import asks_back
+    assert (asks_back(text) or None) == way
+
+
+def test_or_heard_for_the_portuguese_article_is_not_part_of_the_name():
+    assert [s.query for s in parse("abre or color paint")] == ["color paint"]
+    assert [s.query for s in parse("Abri o navegador")] == ["navegador"]

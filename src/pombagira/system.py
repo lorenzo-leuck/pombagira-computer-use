@@ -125,6 +125,16 @@ def folder_map(home=None, per_folder=8):
     return ", ".join(parts)
 
 
+def inside_home(text, home=None):
+    return _inside_home(text, Path(home or Path.home()))
+
+
+def open_with_default(path):
+    """Like a double click in Files: the app the system chose for this kind of file."""
+    subprocess.Popen(["gio", "open", str(path)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                     start_new_session=True)
+
+
 def _inside_home(text, home):
     text = text.strip().strip("\"'")
     if text == "~" or text.startswith("~/"):

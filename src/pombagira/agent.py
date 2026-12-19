@@ -19,11 +19,12 @@ from .runner import screen_index
 from .finder import KINDS, find
 from .gate import Gate
 from .target import find_words, locate, page_words, words_at
-from .draw import BadDrawing, COLORS, canvas, inked, relative, shape, swatch
+from .draw import BadDrawing, COLORS, canvas, covered, inked, relative, shape, swatch
 from .hands import Blocked, Hands, HandsError, NoPermission, TakenOver, changed
 
 PERSON_FIRST = 5  # seconds to wait for the person to stop moving the mouse
 LONG_TEXT = 70    # characters. Longer texts usually state facts, which must come from the screen
+RUNNABLE = {".desktop", ".sh", ".bash", ".py", ".pl", ".run", ".bin", ".appimage", ".exe", ".jar", ".deb", ".rpm"}
 SIDES = {"left", "right", "top", "bottom", "center", "full", "other-monitor"}
 
 
@@ -39,12 +40,13 @@ class GaveUp(Exception):
     pass
 
 
-def language(text):
+def language(text, before=None):
     """Decided here because models tend to follow the screen or the place name instead."""
-    return words.language(text) or "the language the REQUEST is written in"
+    return words.language(text, before) or "the language the REQUEST is written in"
 
 
 # "Copy the headline" only copies. These words, or a place to put it, also ask to paste.
+DRAWING = re.compile(r"\b(?:desenha|desenhe|desenhar|draw|dibuja|dibuje|dibujar)\b")   # the verb: "o desenho" is not
 PASTING = re.compile(r"\b" + words.alternatives("paste") + r"\b|\b" + words.alternatives("into") + r"\s+(?:"
                      + words.alternatives("articles") + r"\s+)?" + words.alternatives("paste_places") + r"\b")
 
@@ -152,6 +154,57 @@ class Agent:
             return (here + 1) % len(context["monitors"])
         return here
 
+    def browse(self, way):
+        """The previous ("back") or next ("forward") page in the browser, even when another app has the focus.
+        Returns the new title, or None when the page did not change."""
+        context = self.bridge.context()
+        app = resolve("browser", context, self.aliases)
+        window = next((w for w in context["windows"] if w["app"] == app["id"]), None)
+        if not window:
+            raise BridgeError(f"{app['name']} is not open")
+        before = window["title"]
+        self.bridge.open(app["id"], False)       # to the front, so the keys reach it
+        self.check()
+        self.hands.press("alt+left" if way == "back" else "alt+right")
+        end = time.monotonic() + 4
+        while time.monotonic() < end:
+            now = next((w for w in self.bridge.context()["windows"] if w["id"] == window["id"]), None)
+            if now and now["title"] != before:
+                self.fresh = True
+                return now["title"]
+            self.cancelled.wait(0.1)
+            self.check()
+        return None
+
+    def minimize_all(self):
+        """Every window out of the way, so the desktop shows. Returns how many."""
+        count = 0
+        for window in self.bridge.context()["windows"]:
+            if not window["minimized"]:
+                self.bridge.act(window["id"], "minimize")
+                count += 1
+        self.fresh = True
+        return count
+
+    def open_file(self, arg):
+        """A file in the app that usually opens it, like a double click in Files. Programs are never started."""
+        path = system.inside_home(arg)
+        if not path.is_file():
+            raise HandsError(f"there is no file {arg}. Use find first")
+        if os.access(path, os.X_OK) or path.suffix.lower() in RUNNABLE:
+            raise HandsError(f"{path.name} is a program or script: it is never opened from here")
+        before = {w["id"] for w in self.bridge.context()["windows"]}
+        system.open_with_default(path)
+        end = time.monotonic() + 10
+        while time.monotonic() < end:
+            new = [w for w in self.bridge.context()["windows"] if w["id"] not in before or path.stem in w["title"]]
+            if new:
+                self.fresh = True
+                return f"opened {path.name} in {new[0]['title'] or 'its app'}"
+            time.sleep(0.1)
+            self.check()
+        raise HandsError(f"no window showed {path.name}")
+
     def run_step(self, step):
         """Runs one parsed step. Safe to call from several threads."""
         context = self.bridge.context()
@@ -206,7 +259,7 @@ class Agent:
         return found, window, app["name"] if app else window["title"]
 
     def portuguese(self, request):
-        spoken = language(request)
+        spoken = language(request, self.language)
         if spoken == "English":
             return False
         return spoken.startswith("Portuguese") or (self.language or "").startswith("Portuguese") or config.PORTUGUESE
@@ -349,6 +402,17 @@ class Agent:
     def do(self, name, arg):
         """Runs one command from the brain. Returns a short result for it to read."""
         self.check()
+        pointed, self.pointed = getattr(self, "pointed", False), name == "point"
+        if pointed and name == "key" and normalize(arg) in ("enter", "return", "space"):
+            return ("NOT DONE: point only moves the mouse; Enter and Space press what has the keyboard focus, "
+                    "not what is under the mouse. To open a link or press a button: click its words")
+        if name == "open" and arg.startswith(("~", "/")):
+            return self.open_file(arg)
+        if name == "minimize":
+            if normalize(arg) in ("all", "everything", "tudo"):
+                return f"minimized {self.minimize_all()} windows"
+            from .commands import Step
+            return self.run_step(Step(arg, act="minimize"))
         if name in ("open", "place", "close"):
             return self.do_app(name, arg)
         if name == "folder":
@@ -546,7 +610,8 @@ class Agent:
             if self.sheet:
                 x0, y0, x1, y1 = self.sheet
                 size = min((x1 - x0) / 8, (y1 - y0) / 3 * self.hands.display.h / self.hands.display.w)
-                return (f" The canvas goes from X {x0:.0f} to {x1:.0f} and from Y {y0:.0f} to {y1:.0f}. "
+                return (f" The canvas goes from X {x0:.0f} to {x1:.0f} and from Y {y0:.0f} to {y1:.0f}: every point of a "
+                        f"drawing must be inside, a little away from its edges. "
                         f"A circle of a good size in its middle: draw circle {(x0 + x1) / 2:.0f} {(y0 + y1) / 2:.0f} {size:.0f}")
         d = self.hands.display
         x0, x1 = ((v - d.x) * 1000 // d.w for v in (area.x, area.x + area.w))
@@ -591,17 +656,31 @@ class Agent:
             self.gate.reset()               # Enter here only goes into the folder
             self.do("key", "enter")
         found = self.waiting()
-        buttons = [b["name"] for b in found[0]["buttons"]] if found else []
-        button = next((b for b in buttons if dialogs.plain(b) in SAVE_WORDS), "Save")
-        self.do("click", button)
-        end = time.monotonic() + 4
-        while time.monotonic() < end:
-            file = system.saved(folder, name, since)
-            if file:
-                self.fresh = True
-                return f"saved {system._short(file, Path.home())} (checked on disk)"
-            self.cancelled.wait(0.2)
-            self.check()
+        buttons = found[0]["buttons"] if found else []
+        button = next((b for b in buttons if dialogs.plain(b["name"]) in SAVE_WORDS and b["enabled"]), None)
+
+        def on_disk(seconds):
+            end = time.monotonic() + seconds
+            while time.monotonic() < end:
+                file = system.saved(folder, name, since)
+                if file:
+                    self.fresh = True
+                    return f"saved {system._short(file, Path.home())} (checked on disk)"
+                self.cancelled.wait(0.2)
+                self.check()
+            return None
+
+        if button:
+            # The window's own button, not the word on the screen: "Save" is in the window's title too.
+            self.permit("click", button["name"], None)
+            self.eyes.press(button["n"])
+            done = on_disk(2.5)
+            if done:
+                return done
+        self.do("click", button["name"] if button else "Save")
+        done = on_disk(4)
+        if done:
+            return done
         question = self.note(self.request or "")
         if question:
             raise HandsError(f"not saved yet: {question} Ask the user, never answer it yourself")
@@ -684,6 +763,15 @@ class Agent:
                 points, fitted = shape(arg, display), f" (as {arg}, the size that fits the canvas)"
         if not inside(points):
             raise BadDrawing("that goes outside the focused window." + self.edges())
+        if name == "draw" and app and "Graphics" in app.get("categories", ()):
+            self.find_sheet(area)
+            if self.sheet:
+                x0, y0, x1, y1 = (display.x + v * (display.w if i % 2 == 0 else display.h) / 1000
+                                  for i, v in enumerate(self.sheet))
+                margin = 3
+                if not all(x0 - margin <= x <= x1 + margin and y0 - margin <= y <= y1 + margin for x, y in points):
+                    raise BadDrawing("that goes outside the canvas, so part of it would not be drawn. Draw it smaller, "
+                                     "inside the canvas." + self.edges())
         self.touch()
         if name == "point":
             self.hands.move_to(*points[0])
@@ -698,7 +786,12 @@ class Agent:
         time.sleep(0.3)
         after = self.hands.image(area)
         scale = before.width / area.w
-        share = inked(before, after, [(round((x - area.x) * scale), round((y - area.y) * scale)) for x, y in points])
+        pixels = [(round((x - area.x) * scale), round((y - area.y) * scale)) for x, y in points]
+        share = inked(before, after, pixels)
+        if share < 0.85 and covered(before, pixels) >= 0.9:
+            # Drawn over a line that is already there, like the floor of a house: nothing new can show.
+            self.drew = True
+            return "done, but ink was already there along all of it, so it is drawn. Do not undo anything"
         self.stray = share < 0.85
         if self.stray:
             raise BadDrawing(
@@ -709,6 +802,7 @@ class Agent:
             self.drawn, self.drawn_in = [], (window["id"], dict(window["rect"]))
         self.drawn = (self.drawn + [(arg.strip(), points)])[-8:]
         self.find_sheet(area, after)
+        self.drew = True
         return f"done{fitted}, {share:.0%} of the outline shows new ink"
 
     def see_change(self, window, action, settle=0.35, tries=6):
@@ -772,7 +866,7 @@ class Agent:
         self.looked = self.nudged = self.tried = self.doubt = self.unproven = self.unseen = False
         self.entered = None
         self.proofs, self.touching, self.request, self.claim = 0, None, request, ""
-        self.confirmed = self.copied = self.proving = False
+        self.confirmed = self.copied = self.proving = self.drew = self.pushed_to_draw = False
         self.noted = set()
         try:
             fixed = routines.spoken(request, self.history[-1][0] if self.history else "")
@@ -785,7 +879,7 @@ class Agent:
             name, step = fixed[1]
             return (f'Rotina "{name}" salva: {step}. Para usar, diga: roda a rotina {name}.' if pt else
                     f'Saved the routine "{name}": {step}. To use it, say: run the routine {name}.')
-        spoken = language(request)
+        spoken = language(request, self.language)
         if "REQUEST" in spoken:
             spoken = self.language or spoken
         else:
@@ -891,6 +985,11 @@ class Agent:
                 if name == "done" and not self.tried and not self.nudged and asks_for_action(self.request):
                     self.nudged = True
                     return said, ["you have not done anything yet. Try with find, look or open before answering"], None, False
+                if (name == "done" and not self.drew and not self.pushed_to_draw
+                        and DRAWING.search(normalize(self.request or ""))):
+                    self.pushed_to_draw = True
+                    return said, results + ["nothing is drawn yet, and the user asked for a drawing. Draw it with draw "
+                                            "commands now." + self.edges()], None, True
                 if name == "done" and self.doubt:
                     # Something failed and nobody has checked since: no claim of success without looking.
                     return said, results + ["an earlier step failed. The picture shows the real state. Finish what is "
@@ -948,7 +1047,7 @@ class Agent:
     @staticmethod
     def label(name, arg):
         arg = " ".join(arg.split())
-        words = {"open": "Opening {}", "place": "Placing {}", "close": "Closing {}", "key": "Pressing {}",
+        words = {"open": "Opening {}", "minimize": "Minimizing {}", "place": "Placing {}", "close": "Closing {}", "key": "Pressing {}",
                  "type": "Typing “{}”", "click": "Clicking {}", "mouse": "{}", "folder": "Opening {}", "scroll": "Scrolling {}", "draw": "Drawing {}",
                  "point": "Moving the mouse", "wait": "Waiting {} s", "copy": "Copying text",
                  "setting": "Changing {}", "file": "Files: {}",

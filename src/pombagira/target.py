@@ -120,23 +120,41 @@ def _similar(words, phrase):
     return difflib.SequenceMatcher(None, " ".join(normalize(w[0]) for w in words), phrase).ratio()
 
 
+def _letters(words):
+    return "".join(normalize(w[0]).replace(" ", "") for w in words)
+
+
+def _windows(words, phrase, ending=False):
+    """(score, index, size) for each place, comparing letters without spaces: OCR glues words ("Afísica")
+    and splits them, so a window of one word more or less is tried too. `ending` makes the index the last word."""
+    target, n = phrase.replace(" ", ""), len(phrase.split())
+    out = []
+    for i in range(len(words)):
+        best = (0.0, n)
+        for k in (n - 1, n, n + 1):
+            lo = i - k + 1 if ending else i
+            if k >= 1 and lo >= 0 and lo + k <= len(words):
+                best = max(best, (difflib.SequenceMatcher(None, _letters(words[lo:lo + k]), target).ratio(), k))
+        out.append((best[0], i, best[1]))
+    return out
+
+
 def locate(words, first, last=""):
     """Indexes (start, end) of the text that begins with `first` and ends with `last`, or a reason it was not found.
     OCR makes small mistakes, so close matches count."""
     first, last = normalize(first), normalize(last)
     if not first:
         return "no words to look for"
-    size = len(first.split())
-    starts = sorted(((_similar(words[i:i + size], first), i) for i in range(len(words) - size + 1)), reverse=True)
+    starts = sorted(_windows(words, first), reverse=True)
     if not starts or starts[0][0] < 0.75:
         return f"\"{first}\" is not on the screen"
-    if len(starts) > 1 and starts[1][0] >= starts[0][0] - 0.02 and not last:
+    _, start, size = starts[0]
+    elsewhere = next((s for s in starts[1:] if abs(s[1] - start) > size), None)     # not the same place, shifted
+    if elsewhere and elsewhere[0] >= starts[0][0] - 0.02 and not last:
         return f"\"{first}\" is written in more than one place. Give more words"
-    start = starts[0][1]
     if not last:
         return start, start + size - 1
-    size = len(last.split())
-    ends = [(_similar(words[j - size + 1:j + 1], last), -j, j) for j in range(start + size - 1, len(words))]
+    ends = [(score, -j, j) for score, j, k in _windows(words, last, ending=True) if j - k + 1 >= start]
     best = max(ends, default=(0, 0, 0))
     if best[0] < 0.75:
         return f"the end, \"{last}\", is not on the screen after the beginning"

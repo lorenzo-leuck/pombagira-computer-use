@@ -281,3 +281,65 @@ def test_the_model_can_place_an_app_on_a_numbered_screen():
     assert placed == [("left", 1), ("keep", 0)]       # screen 1 is the one on the left
     with pytest.raises(BrainError):
         a.do_app("place", "mail")
+
+
+def test_a_file_opens_in_its_usual_app_but_never_a_program(tmp_path, monkeypatch):
+    from pombagira import system
+    a, desk = make()
+    home = tmp_path
+    monkeypatch.setattr(system, "inside_home", lambda arg, home=home: home / arg.removeprefix("~/"))
+    opened = []
+    monkeypatch.setattr(system, "open_with_default", lambda path: opened.append(path.name))
+    (home / "casa.png").write_bytes(b"png")
+    (home / "run.sh").write_text("echo hi")
+    (home / "tool").write_text("x")
+    (home / "tool").chmod(0o755)
+    shown = {"id": 9, "app": "loupe.desktop", "title": "casa.png", "pid": 9, "focused": True, "minimized": False,
+             "rect": {"x": 0, "y": 0, "w": 900, "h": 700}}
+    plain = desk.context
+    desk.context = lambda: {**plain(), "windows": plain()["windows"] + ([shown] if opened else [])}
+    assert a.do("open", "~/casa.png") == "opened casa.png in casa.png"
+    for name in ("run.sh", "tool"):
+        with pytest.raises(HandsError, match="never opened"):
+            a.do("open", f"~/{name}")
+    assert opened == ["casa.png"]
+    with pytest.raises(HandsError, match="no file"):
+        a.do("open", "~/nothing.png")
+
+
+def test_minimize_all_hides_every_window():
+    a, desk = make()
+    assert a.do("minimize", "all") == "minimized 2 windows"
+    assert [d for d in desk.did if d[0] == "minimize"] == [("minimize", 0), ("minimize", 1)]
+
+
+def test_back_brings_the_browser_forward_before_the_keys():
+    a, desk = make()
+    browser = {"id": 7, "app": "web.desktop", "title": "Article - Browser", "pid": 7, "focused": False,
+               "minimized": False, "rect": {"x": 0, "y": 0, "w": 900, "h": 700}}
+    web = {"id": "web.desktop", "name": "Browser", "categories": ["WebBrowser"], "dock": 2, "usage": 2, "keywords": []}
+    plain = desk.context
+    desk.context = lambda: {**plain(), "apps": plain()["apps"] + [web], "defaults": {"browser": "web.desktop"},
+                            "windows": plain()["windows"] + [browser]}
+    desk.press = lambda combo: (desk.did.append(("press", combo)), browser.update(title="Results - Browser"))
+    assert a.browse("back") == "Results - Browser"
+    assert desk.did == [("open", "web.desktop"), ("press", "alt+left")]
+
+
+def test_enter_after_point_is_refused_because_it_presses_the_focus_not_the_mouse():
+    a, desk = make()
+    a.pointed = True
+    assert a.do("key", "enter").startswith("NOT DONE")
+    assert ("press", "enter") not in desk.did
+
+
+def test_a_drawing_request_that_drew_nothing_is_sent_back_once():
+    a, desk = make("look", "done Não achei a tela", "done Não consegui desenhar")
+    assert a.think("desenha uma casa") == "Não consegui desenhar"
+    assert any("nothing is drawn yet" in text for turns in a.brain.heard for _, text, *_ in turns)
+
+
+def test_saving_the_drawing_is_not_a_drawing_request():
+    a, desk = make("done Não há janela de pintura", "done Não há janela de pintura")
+    assert a.think("salva esse desenho") == "Não há janela de pintura"
+    assert not any("nothing is drawn yet" in text for turns in a.brain.heard for _, text, *_ in turns)
