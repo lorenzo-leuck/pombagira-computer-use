@@ -66,5 +66,65 @@
   "nao": [
     "nova",
     "Não."
+  ],
+  "video1": [
+    "nova",
+    "Abre o navegador e pesquisa sobre física quântica."
+  ],
+  "video2": [
+    "nova",
+    "Clica no primeiro link."
+  ],
+  "video3": [
+    "nova",
+    "Copia o primeiro parágrafo."
+  ],
+  "video4": [
+    "nova",
+    "Abre o editor de texto."
+  ],
+  "video5": [
+    "nova",
+    "Cola."
+  ],
+  "video6": [
+    "nova",
+    "Divide a tela: na esquerda o navegador, e na direita o editor de texto."
+  ],
+  "video7": [
+    "nova",
+    "Volta."
+  ],
+  "video8": [
+    "nova",
+    "Abre o segundo link."
+  ],
+  "video9": [
+    "nova",
+    "Copia o primeiro parágrafo."
+  ],
+  "video10": [
+    "nova",
+    "Cola no editor de texto."
+  ],
+  "video11": [
+    "nova",
+    "Abre o color paint."
+  ],
+  "video12": [
+    "nova",
+    "Desenha uma casa."
+  ],
+  "video13": [
+    "nova",
+    "Salva esse desenho na área de trabalho."
+  ],
+  "video14": [
+    "nova",
+    "Minimiza tudo."
+  ],
+  "video15": [
+    "nova",
+    "Abre o arquivo."
   ]
 }

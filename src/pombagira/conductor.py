@@ -9,7 +9,7 @@ from .agent import Agent, GaveUp, Refused, Stopped, language
 from .apps import Ambiguous, NotFound, normalize
 from .brain import BrainError
 from .bridge import Bridge, BridgeError, BridgeMissing
-from .commands import NotUnderstood, asks_screens
+from .commands import NotUnderstood, asks_back, asks_minimize_all, asks_screens
 from .ears import Ears
 from .early import Early, corrects
 from .eyes import Eyes
@@ -345,6 +345,20 @@ class Conductor:
             answered = None if done else self.agent.answer(text)
             if answered is not None:
                 words = answered
+            elif not done and (way := asks_back(text)):
+                page = self.agent.browse(way)
+                pt = self.agent.portuguese(text)
+                page = page and page.rsplit(" - ", 1)[0]      # without " - Google Chrome"
+                if pt:
+                    words = (f"{'Voltei' if way == 'back' else 'Avancei'} para: {page}" if page else
+                             f"O navegador não tinha página {'anterior' if way == 'back' else 'seguinte'}")
+                else:
+                    words = f"{'Back' if way == 'back' else 'Forward'} to: {page}" if page else f"There was no page to go {way} to"
+            elif not done and asks_minimize_all(text):
+                count = self.agent.minimize_all()
+                pt = self.agent.portuguese(text)
+                words = (f"{count} janela{'s' * (count != 1)} minimizada{'s' * (count != 1)}" if pt else
+                         f"Minimized {count} window{'s' * (count != 1)}")
             elif not done and (name := layout.asked(text)):
                 words = layout.save(name, self.bridge.context(), self.agent.portuguese(text))
             elif not done and asks_screens(text):

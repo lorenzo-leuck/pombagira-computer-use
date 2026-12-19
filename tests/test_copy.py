@@ -30,3 +30,9 @@ def test_only_some_requests_paste():
     for request in ("paste it in the text editor", "cola no editor de texto", "copy the title to the text editor",
                     "copia o parágrafo pro editor", "put it in Sublime", "copia e cola no documento"):
         assert PASTING.search(request), request
+
+
+def test_words_glued_by_ocr_still_start_where_the_sentence_starts():
+    # "A física" read as one word right after the heading: the copy must not begin at the heading
+    words = [(w, 0, 0, 0, 0) for w in "Física Quântica Afísica quântica nasceu em 1900, quando Max Planck propôs".split()]
+    assert locate(words, "A física quântica nasceu em 1900", "Max Planck propôs") == (2, 10)

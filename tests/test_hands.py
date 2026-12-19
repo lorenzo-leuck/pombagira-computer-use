@@ -48,3 +48,27 @@ def test_input_we_did_not_send_is_the_persons():
     assert watch.look(now=watch.sent + 2) == watch.sent + 2    # nothing sent then: the person
     assert seen == [watch.sent + 2]
     assert watch.look(now=watch.sent + 2.01) is None    # the same input is reported once
+
+
+def test_a_stroke_over_lines_already_drawn_still_counts():
+    from PIL import Image, ImageDraw
+    from pombagira.draw import inked
+    before = Image.new("RGB", (200, 200), "white")
+    ImageDraw.Draw(before).line((20, 150, 180, 150), fill="black", width=3)          # the floor of a house
+    door = [(80, 150), (80, 110), (120, 110), (120, 150), (100, 150)]                  # its bottom runs on the floor
+    points = [(80, y) for y in range(110, 151, 4)] + [(x, 110) for x in range(80, 121, 4)] + \
+             [(120, y) for y in range(110, 151, 4)] + [(x, 150) for x in range(80, 121, 4)]
+    after = before.copy()
+    ImageDraw.Draw(after).line(door, fill="black", width=3)
+    assert inked(before, after, points) == 1.0
+    empty = before.copy()            # a wrong tool: nothing new, and the floor alone must not pass for the door
+    assert inked(before, empty, points) < 0.5
+
+
+def test_a_line_drawn_again_over_itself_is_already_there():
+    from PIL import Image, ImageDraw
+    from pombagira.draw import covered
+    before = Image.new("RGB", (200, 200), "white")
+    ImageDraw.Draw(before).line((20, 150, 180, 150), fill="black", width=3)
+    assert covered(before, [(x, 150) for x in range(30, 171, 5)]) == 1.0
+    assert covered(before, [(x, 100) for x in range(30, 171, 5)]) == 0.0

@@ -38,9 +38,52 @@ arrived for the premiere of the new television series.</p>
 <h3>Related</h3><p><a href=/article>Fans queue overnight for tickets</a><br><a href=/article>Review: a faithful but slow start</a></p>"""
 
 
+# tests/video.py: a search about quantum physics, two results, and the two articles they lead to.
+RESULTS = """<!doctype html><meta charset=utf-8><title>{q} - Pesquisa</title>
+<style>body{{font:16px arial,sans-serif;margin:24px 160px}}.r{{margin:26px 0;max-width:640px}}.u{{color:#202124;font-size:14px}}
+.r a{{font-size:20px;color:#1a0dab;text-decoration:none}}.s{{color:#4d5156;line-height:1.5}}</style>
+<input name=q value="{q}" size=60>
+<p class=s>Aproximadamente 41.200.000 resultados</p>
+<div class=r><div class=u>pt.wikipedia.org › wiki › Mecânica_quântica</div>
+<a href="https://pt.wikipedia.org/wiki/Mecanica_quantica"><h3>Mecânica quântica – Wikipédia, a enciclopédia livre</h3></a>
+<div class=s>A mecânica quântica é a teoria física que descreve a natureza na escala dos átomos e das partículas subatômicas.</div></div>
+<div class=r><div class=u>www.infoescola.com › fisica › fisica-quantica</div>
+<a href="https://www.infoescola.com/fisica/fisica-quantica/"><h3>Física Quântica: o que é, história e principais conceitos</h3></a>
+<div class=s>Entenda como a física quântica nasceu no começo do século XX e por que ela mudou a forma de ver a matéria.</div></div>
+<div class=r><div class=u>www.sobrefisica.com.br › quantica</div>
+<a href="https://www.sobrefisica.com.br/quantica"><h3>Introdução à física quântica para iniciantes</h3></a>
+<div class=s>Um guia simples sobre fótons, átomos e o princípio da incerteza.</div></div>"""
+QUANTUM = {
+    "/wiki/Mecanica_quantica": ("Mecânica quântica – Wikipédia, a enciclopédia livre", "Mecânica quântica", [
+        "A mecânica quântica é a teoria física que obtém sucesso no estudo dos sistemas físicos cujas dimensões são "
+        "próximas ou abaixo da escala atômica, tais como moléculas, átomos, elétrons, prótons e outras partículas subatômicas.",
+        "Ela é a base de tecnologias como o laser, o transistor e a ressonância magnética, e explica por que os átomos "
+        "são estáveis e como a luz interage com a matéria."]),
+    "/fisica/fisica-quantica/": ("Física Quântica: o que é, história e principais conceitos - InfoEscola", "Física Quântica", [
+        "A física quântica nasceu em 1900, quando Max Planck propôs que a energia é emitida em pequenos pacotes, "
+        "chamados de quanta, para explicar a radiação emitida pelos corpos aquecidos.",
+        "Anos depois, Albert Einstein usou a mesma ideia para explicar o efeito fotoelétrico, e Niels Bohr a aplicou "
+        "ao modelo do átomo de hidrogênio."]),
+}
+PAGE_OF = """<!doctype html><meta charset=utf-8><title>{title}</title>
+<style>body{{font:18px sans-serif;margin:30px 60px;max-width:900px;line-height:1.6}}h1{{font:bold 32px serif}}
+nav a{{margin-right:18px;font:15px sans-serif}}</style>
+<nav><a href=/>Página principal</a><a href=/>Artigos</a><a href=/>Contato</a></nav>
+<h1>{heading}</h1>{paragraphs}"""
+
+
 class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         url = urllib.parse.urlparse(self.path)
+        if url.path in QUANTUM:
+            title, heading, paragraphs = QUANTUM[url.path]
+            body = PAGE_OF.format(title=title, heading=heading, paragraphs="".join(f"<p>{p}" for p in paragraphs)).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if url.path == "/article":
             body = ARTICLE.encode()
             self.send_response(200)
@@ -56,7 +99,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if q:
             with open(os.path.join(os.environ["HOME"], "searches.txt"), "a") as f:
                 f.write(q + "\n")
-        body = PAGE.format(q=html.escape(q)).encode()
+        quantum = "quant" in q.lower() or "quânt" in q.lower()
+        body = (RESULTS if quantum else PAGE).format(q=html.escape(q)).encode()
         self.send_response(200)
         self.send_header("Content-Type", "text/html")
         self.send_header("Content-Length", str(len(body)))

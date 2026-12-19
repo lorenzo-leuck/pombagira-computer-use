@@ -9,8 +9,11 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DEXTER_COMMIT=4ae1320
+# Dexter supports only Python 3.13. Without it on the system, uv downloads one into .venvs/python.
 PY="$(command -v python3.13 || true)"
-[ -n "$PY" ] || { echo "Error: Python 3.13 is required (Dexter supports only 3.13)." >&2; exit 1; }
+BOOT="${PY:-$(command -v python3 || true)}"
+[ -n "$BOOT" ] || { echo "Error: Python 3 is needed to start (sudo apt install python3)." >&2; exit 1; }
+export UV_PYTHON_INSTALL_DIR="$ROOT/.venvs/python"
 
 cd "$ROOT"
 
@@ -19,7 +22,7 @@ cd "$ROOT"
 was="$(cat .venvs/.root 2>/dev/null || { head -1 .venvs/app/bin/pytest 2>/dev/null | sed -n 's|^#!\(.*\)/\.venvs/app/bin/python$|\1|p'; } || true)"
 if [ -n "$was" ] && [ "$was" != "$ROOT" ]; then
   echo "== The project moved from $was: making its environments again"
-  rm -rf .venvs/app .venvs/speech .venvs/dexter-server .venvs/tools
+  rm -rf .venvs/app .venvs/speech .venvs/dexter-server .venvs/tools .venvs/python
 fi
 mkdir -p .venvs vendor
 
@@ -28,8 +31,19 @@ NVIDIA=0
 [ -e /proc/driver/nvidia/version ] && NVIDIA=1
 
 echo "== uv (package installer)"
-[ -x .venvs/tools/bin/uv ] || { "$PY" -m venv .venvs/tools; .venvs/tools/bin/pip install -q uv; }
+if [ ! -x .venvs/tools/bin/uv ]; then
+  rm -rf .venvs/tools
+  "$BOOT" -m venv .venvs/tools 2>/dev/null || {
+    echo "Error: Python cannot make environments here. Install its venv module: sudo apt install python3-venv" >&2; exit 1; }
+  .venvs/tools/bin/pip install -q uv
+fi
 UV="$ROOT/.venvs/tools/bin/uv"
+
+if [ -z "$PY" ]; then
+  echo "== Python 3.13 (into .venvs/python: this system has $("$BOOT" --version 2>&1))"
+  "$UV" python install -q 3.13
+  PY="$("$UV" python find --managed-python 3.13)"
+fi
 
 if [ "$NVIDIA" = 1 ]; then
   echo "== Dexter source"

@@ -44,6 +44,7 @@ MODEL = "nvidia/nemotron-3.5-asr-streaming-0.6b"
 RATE = 16000
 BLOCK = 640                  # 40 ms
 PREROLL = RATE * 6 // 10     # kept from just before the voice starts
+LEAD = RATE * 4 // 10        # silence put before every sentence
 HARD_PAUSE = 1.8             # no new words for this long always ends the sentence
 MAX_SENTENCE = 60            # seconds
 
@@ -145,7 +146,9 @@ class Ears:
         """Transcribes blocks until they end. Returns the text."""
         p = self.processor
         fe = p.feature_extractor
-        sound = np.zeros(0, np.float32)
+        # A little silence first: a voice that starts right away, like a quick "cola" after the shortcut,
+        # otherwise loses its first sound and the model hears nothing at all.
+        sound = np.zeros(LEAD, np.float32)
         for block in blocks:
             sound = np.concatenate([sound, block])
             if len(sound) >= p.num_samples_first_audio_chunk:

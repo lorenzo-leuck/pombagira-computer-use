@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from .apps import normalize
 
 VERBS = {
-    "open": "open|launch|start|run|abra|abre|abrir|inicia|inicie|iniciar",
+    "open": "open|launch|start|run|abra|abre|abrir|abri|inicia|inicie|iniciar",
     "close": "close|quit|exit|fecha|facia|fexa|feixa|feche|fechar|encerra|encerre",
     "minimize": "minimize|hide|minimiza|minimize|minimizar|esconde|esconda",
     "focus": "switch to|go to|focus on|focus|show me|show|vai para|va para|vai pro|foca em|foca|mostra|mostre",
@@ -69,6 +69,30 @@ SCREENS_RE = re.compile(
     rf"|(?:which|qual|quais)(?: is| are| e| sao)?(?: the| a| o| as| os)?"
     rf" (?:{_screens} (?:is which|e qual|e cada uma|e cada um|e quem)|{_screens} (?:number |numero )?(?:\d|one|two|three|um|dois|tres)"
     rf"|{_numbers} (?:of the |das |dos )?{_screens})")
+
+
+MINIMIZE_ALL_RE = re.compile(
+    r"(?:minimiz ?a|minimize|minimizar|esconde|esconda|hide)"     # speech sometimes splits "minimiz a"
+    r" (?:tudo|todos|todas|everything|all)(?: (?:os|as|the))?(?: (?:programas|janelas|apps|aplicativos|windows|programs))?"
+    r"|(?:mostra|mostre|show|go to|vai para|vai pra)(?: me)?(?: a| o| the)? (?:area de trabalho|desktop)")
+
+
+BACK_RE = re.compile(
+    r"(?P<back>volta|voltar|volte|go back|back|previous page|pagina anterior"
+    r"|(?:volta|voltar|volte|go back)(?: uma| a| pra| para a| to the)? (?:pagina|page)(?: anterior)?)"
+    r"|(?P<forward>avanca|avancar|avance|go forward|forward|next page)")
+
+
+def asks_back(text):
+    """"volta" / "go back" -> "back", "avança" -> "forward", else None. The browser's history, with no model."""
+    found = BACK_RE.fullmatch(re.sub(r"\s+", " ", re.sub(POLITE, " ", normalize(text))).strip())
+    return found and ("back" if found["back"] else "forward")
+
+
+def asks_minimize_all(text):
+    """"Minimiza tudo", "minimize all windows", "mostra a área de trabalho": done with no model."""
+    text = re.sub(r"\s+", " ", re.sub(POLITE, " ", normalize(text))).strip()
+    return bool(MINIMIZE_ALL_RE.fullmatch(text))
 
 
 def asks_screens(text):
@@ -168,4 +192,5 @@ def _monitor(text):
 
 
 def _name(text):
-    return re.sub(rf"^{ARTICLES}", "", re.sub(r"\s+", " ", text).strip()).strip()
+    # Speech often hears "abre o navegador" as "abri or navegador": no app name starts with "or".
+    return re.sub(rf"^(?:or\s+)?{ARTICLES}", "", re.sub(r"\s+", " ", text).strip()).strip()

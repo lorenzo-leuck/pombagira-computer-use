@@ -61,13 +61,14 @@ def _languages():
     return out
 
 
-def language(text):
-    """The language with the most of its common words in the text, or None. English loses ties: its
-    short words (a, no, on) are also words in other languages."""
+def language(text, before=None):
+    """The language with the most of its common words in the text, or None. A tie goes to `before`, the
+    language of the person's previous request ("cola no editor" is Portuguese and Spanish alike), and
+    English loses ties: its short words (a, no, on) are also words in other languages."""
     said = normalize(text or "").split()
-    scores = sorted(((sum(w in common for w in said), name != "English", name) for name, common in _languages()),
-                    reverse=True)
-    return scores[0][2] if scores and scores[0][0] else None
+    scores = sorted(((sum(w in common for w in said), name == before, name != "English", name)
+                     for name, common in _languages()), reverse=True)
+    return scores[0][3] if scores and scores[0][0] else None
 
 
 def common():

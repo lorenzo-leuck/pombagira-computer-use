@@ -16,7 +16,9 @@ Security section. If you are not sure, open an issue first and describe the idea
 
 ## Getting started
 
-You need Linux with GNOME Shell on Wayland (the versions listed in the extension's `metadata.json`) and Python 3.13.
+You need Linux with GNOME Shell on Wayland (the versions listed in the extension's `metadata.json`) and Python 3
+with its venv module (`python3-venv` on Ubuntu). The project runs on Python 3.13: `scripts/setup.sh` downloads it into
+`.venvs/python` when the system has another version.
 An NVIDIA card is optional: without one, speech runs on the processor and the mouse model is left out.
 
     scripts/setup.sh               # the Python environments in .venvs/ and Dexter in vendor/; no sudo

@@ -70,8 +70,29 @@ def inked(before, after, points, near=6):
     new = bands[0]
     for band in bands[1:]:
         new = ImageChops.lighter(new, band)
-    hits = sum(new.crop((x - near, y - near, x + near + 1, y + near + 1)).getextrema()[1] > 40 for x, y in points)
-    return hits / len(points)
+    paper = max(before.convert("RGB").resize((64, 64)).getcolors(64 * 64))[1]
+    hits = drawn = 0
+    for x, y in points:
+        box = (x - near, y - near, x + near + 1, y + near + 1)
+        if new.crop(box).getextrema()[1] > 40:
+            hits += 1
+        elif _ink(before.crop(box), paper):
+            drawn += 1
+    # Where a stroke runs over lines already there, like a door on the floor of a house, nothing new can show.
+    # Those parts count, but only once most of the rest clearly shows: a wrong tool leaves the rest empty too.
+    return (hits + drawn) / len(points) if hits >= len(points) / 2 else hits / len(points)
+
+
+def covered(before, points, near=2):
+    """Share of the path, 0 to 1, that already had ink on it before the stroke."""
+    paper = max(before.convert("RGB").resize((64, 64)).getcolors(64 * 64))[1]
+    return sum(_ink(before.crop((x - near, y - near, x + near + 1, y + near + 1)), paper) for x, y in points) / len(points)
+
+
+def _ink(patch, paper):
+    """Something other than the paper in this patch."""
+    return any(max(abs(a - b) for a, b in zip(color, paper)) > 40
+               for _, color in patch.convert("RGB").getcolors(patch.width * patch.height))
 
 
 CELL = 4
