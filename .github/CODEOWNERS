@@ -1,0 +1,7 @@
+# Changes here are reviewed by the maintainer: they decide what can control the desktop.
+gnome-extension/            @lorenzo-leuck
+src/pombagira/hands.py      @lorenzo-leuck
+src/pombagira/gate.py       @lorenzo-leuck
+src/pombagira/bridge.py     @lorenzo-leuck
+scripts/                    @lorenzo-leuck
+.github/                    @lorenzo-leuck
