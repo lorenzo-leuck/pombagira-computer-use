@@ -54,7 +54,7 @@ public repositories.
 ## Security
 
 Do not open a public issue for a security problem. Report it privately with GitHub's **Report a vulnerability**
-button on the Security tab. Pull requests that touch the GNOME extension, `hands.py`, `gate.py`, the scripts or
+button on the Security tab; [SECURITY.md](SECURITY.md) says what counts. Pull requests that touch the GNOME extension, `hands.py`, `gate.py`, the scripts or
 anything that downloads files are reviewed with extra care, and may take longer.
 
 ## Licence

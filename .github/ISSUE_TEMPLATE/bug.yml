@@ -1,0 +1,54 @@
+name: Something went wrong
+description: Pombagira misheard, did the wrong thing, failed to start or stopped working.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Found a way for other programs or web pages to control Pombagira, or anything else
+        about safety? Please do not post it here: use **Report a vulnerability** on the Security tab instead.
+  - type: textarea
+    id: said
+    attributes:
+      label: What you said or typed
+      description: The exact sentence, if you remember it.
+      placeholder: abre o navegador na tela 2
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened, and what you expected
+    validations:
+      required: true
+  - type: dropdown
+    id: gnome
+    attributes:
+      label: GNOME version
+      description: "`gnome-shell --version` in a terminal."
+      options: ["51", "50", "49", Other]
+    validations:
+      required: true
+  - type: dropdown
+    id: card
+    attributes:
+      label: Graphics card
+      options: [NVIDIA, "No NVIDIA card (speech on the processor)"]
+    validations:
+      required: true
+  - type: input
+    id: screens
+    attributes:
+      label: How many screens
+      placeholder: "2"
+  - type: input
+    id: version
+    attributes:
+      label: Pombagira version
+      description: "`git log -1 --format=%h` in the project folder, or the release you downloaded."
+  - type: textarea
+    id: log
+    attributes:
+      label: The end of ~/.config/pombagira/runs.log
+      description: It shows what was heard and done. Read it first and remove anything private.
+      render: text

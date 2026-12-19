@@ -1,0 +1,16 @@
+name: An idea
+description: Something Pombagira should understand or do.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: say
+    attributes:
+      label: What you would like to say, and what should happen
+      placeholder: '"salva esse layout como trabalho" keeps the windows where they are, so I can bring them back later'
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why it matters to you
+      description: How often you would use it, and what you do today instead.
