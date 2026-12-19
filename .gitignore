@@ -1,0 +1,7 @@
+/models/
+/.venvs/
+/vendor/
+/refs/
+__pycache__/
+/.env
+.pytest_cache/

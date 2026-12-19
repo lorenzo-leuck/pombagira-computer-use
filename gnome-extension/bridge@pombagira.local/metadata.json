@@ -1,0 +1,7 @@
+{
+  "uuid": "bridge@pombagira.local",
+  "name": "Pombagira Desktop Bridge",
+  "description": "Lets Pombagira list, open, focus, place and close windows, show a status pill and use a few shortcuts, over the session D-Bus. Only one program may use it: the one you start yourself with Pombagira's play button or Super+I (anything else must be allowed with Super+Enter). Sandboxed apps (Flatpak, Snap) are always refused. It reads window titles but never window contents, and it cannot type or click.",
+  "shell-version": ["51"],
+  "version": 4
+}

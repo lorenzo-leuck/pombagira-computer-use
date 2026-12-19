@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Pombagira. With no arguments it opens the app, the same as its icon.
+#   scripts/pomba "open text and the browser, text on the left, browser on the right"
+ROOT="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
+export PYTHONPATH="$ROOT/src"
+# The window needs GTK, which comes with the system's own Python.
+#   scripts/pomba --play   opens the app if needed and presses play/stop (the Super+I shortcut)
+[ "$1" = "--play" ] && exec /usr/bin/python3 -m pombagira.window --play
+[ $# -gt 0 ] || exec /usr/bin/python3 -m pombagira.window
+exec "$ROOT/.venvs/app/bin/python" -m pombagira "$@"

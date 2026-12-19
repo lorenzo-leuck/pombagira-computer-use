@@ -1,0 +1,20 @@
+{
+  "_about": "Short facts about one app, shown to the planner only while that app is in use. Add an app: its name, words from its desktop id or name in apps, and at most five tips. Facts about the app only, never examples copied from a test.",
+  "Files": {"apps": ["org.gnome.Nautilus", "nautilus"],
+            "tips": ["To create, rename, move or trash files, the file command is faster and checked; use Files to show them.",
+                     "F2 renames the selected file, ctrl+shift+n makes a new folder, ctrl+h shows hidden files.",
+                     "ctrl+f searches in the folder shown and its subfolders."]},
+  "Text Editor": {"apps": ["org.gnome.TextEditor", "gnome-text-editor", "gedit"],
+                  "tips": ["ctrl+f finds text, ctrl+h finds and replaces, ctrl+t opens a new tab, ctrl+shift+s is save as.",
+                           "To save under a name or in a folder, write save PATH."]},
+  "Web browser": {"apps": ["google-chrome", "chromium", "firefox", "vivaldi", "org.gnome.Epiphany", "brave", "microsoft-edge"],
+                  "tips": ["ctrl+f finds text on the page, alt+left goes back, ctrl+shift+t reopens the tab closed last.",
+                           "space or page down scrolls one screen, home and end go to the top and the bottom.",
+                           "On YouTube: k plays or pauses, f is full screen, j and l jump 10 seconds, m mutes."]},
+  "Calculator": {"apps": ["org.gnome.Calculator", "gnome-calculator"],
+                 "tips": ["Type the sum, like 128*47, then key enter: the result shows in the display. key esc clears it."]},
+  "Settings": {"apps": ["org.gnome.Settings", "gnome-control-center"],
+               "tips": ["The setting command changes the common settings directly. For others, type the setting's name in the search field at the top of Settings."]},
+  "Terminal": {"apps": ["org.gnome.Ptyxis", "org.gnome.Terminal", "org.gnome.Console", "kgx", "ptyxis"],
+               "tips": ["ctrl+shift+c copies and ctrl+shift+v pastes. A command runs only after key enter, which the user is asked about first."]}
+}

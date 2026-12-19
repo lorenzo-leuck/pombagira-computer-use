@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: scripts/app-requirements.txt
+      - name: OCR, for the tests that read pictures
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-por
+      - name: Install the app's packages
+        run: |
+          python -m venv .venvs/app
+          .venvs/app/bin/pip install -r scripts/app-requirements.txt
+      - name: Run the tests
+        run: .venvs/app/bin/python -m pytest -q
+
+  checks:
+    name: Scripts, extension and data
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Shell scripts parse
+        run: for f in scripts/*.sh scripts/pomba tests/*.sh; do bash -n "$f" || exit 1; done
+      - name: The GNOME extension parses
+        run: |
+          for f in gnome-extension/*/extension.js; do
+            cp "$f" "$RUNNER_TEMP/extension.mjs" && node --check "$RUNNER_TEMP/extension.mjs" || exit 1
+          done
+      - name: JSON files are valid
+        run: python -c 'import json, pathlib, sys; [json.loads(p.read_text()) for p in pathlib.Path(".").glob("**/*.json") if ".venvs" not in p.parts]'
+      - name: Python compiles, the GTK window too
+        run: python -m compileall -q src scripts
+      - name: The extension version agrees everywhere
+        run: python scripts/check-versions.py

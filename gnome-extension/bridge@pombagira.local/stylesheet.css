@@ -1,0 +1,26 @@
+.pomba-pill {
+  background-color: rgba(18, 18, 22, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 28px;
+  padding: 14px 24px;
+  spacing: 14px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+}
+.pomba-dot { width: 12px; height: 12px; border-radius: 6px; background-color: #9ca3af; }
+.pomba-dot.listening { background-color: #ef4444; }
+.pomba-dot.thinking { background-color: #a78bfa; }
+.pomba-dot.acting { background-color: #3b82f6; }
+.pomba-dot.ask { background-color: #f59e0b; }
+.pomba-dot.done { background-color: #22c55e; }
+.pomba-dot.error { background-color: #f43f5e; }
+.pomba-bars { spacing: 3px; height: 26px; }
+.pomba-bar { width: 4px; border-radius: 2px; background-color: #f4f4f5; }
+.pomba-text { color: #fafafa; font-size: 19px; font-weight: 600; max-width: 900px; }
+.pomba-detail { color: #a1a1aa; font-size: 15px; font-feature-settings: "tnum"; }
+.pomba-screen {
+  background-color: rgba(169, 2, 41, 0.94);
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-radius: 44px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+}
+.pomba-screen-number { color: #ffffff; font-size: 150px; font-weight: 800; }

@@ -1,0 +1,188 @@
+{
+  "name": "Spanish",
+  "common": [
+    "abre",
+    "abrir",
+    "ahora",
+    "al",
+    "apaga",
+    "archivo",
+    "busca",
+    "buscar",
+    "calculadora",
+    "cambia",
+    "carpeta",
+    "cerrar",
+    "cierra",
+    "con",
+    "de",
+    "del",
+    "derecha",
+    "despues",
+    "ejecuta",
+    "el",
+    "en",
+    "enciende",
+    "escribe",
+    "eso",
+    "esto",
+    "guarda",
+    "guardar",
+    "hoy",
+    "izquierda",
+    "la",
+    "las",
+    "los",
+    "manana",
+    "mi",
+    "navegador",
+    "no",
+    "olvida",
+    "pantalla",
+    "para",
+    "pon",
+    "por",
+    "que",
+    "recuerda",
+    "rutina",
+    "si",
+    "texto",
+    "todo",
+    "un",
+    "una",
+    "unas",
+    "unos",
+    "usted",
+    "y",
+    "yo"
+  ],
+  "risky": [
+    "enviar",
+    "envia",
+    "publicar",
+    "compartir",
+    "responder",
+    "comprar",
+    "pagar",
+    "pedido",
+    "finalizar compra",
+    "suscribir*",
+    "donar",
+    "transferir",
+    "eliminar",
+    "borrar",
+    "borra",
+    "quitar",
+    "papelera",
+    "descartar",
+    "vaciar",
+    "desinstalar",
+    "formatear",
+    "aceptar",
+    "acepto",
+    "autorizar",
+    "permitir",
+    "instalar",
+    "apagar",
+    "reiniciar",
+    "cerrar sesion",
+    "firmar"
+  ],
+  "paste": [
+    "pega",
+    "pegar",
+    "pegalo",
+    "pon",
+    "poner",
+    "inserta",
+    "insertar",
+    "escribe",
+    "escribir",
+    "agrega",
+    "anade"
+  ],
+  "into": [
+    "en",
+    "al"
+  ],
+  "articles": [
+    "el",
+    "la",
+    "un",
+    "una",
+    "mi"
+  ],
+  "paste_places": [
+    "texto",
+    "editor",
+    "documento",
+    "archivo",
+    "nota",
+    "notas",
+    "correo",
+    "chat",
+    "mensaje"
+  ],
+  "remember": [
+    "recuerd*",
+    "acuerdate",
+    "anot*",
+    "desde ahora",
+    "a partir de ahora",
+    "siempre"
+  ],
+  "forget": [
+    "olvid*",
+    "borr* la memoria",
+    "borr* las notas"
+  ],
+  "memory": [
+    "recuerd*",
+    "memoria",
+    "notas"
+  ],
+  "save_buttons": [
+    "guardar"
+  ],
+  "routine": [
+    "rutina*",
+    "macro*",
+    "atajo*"
+  ],
+  "run": [
+    "ejecuta",
+    "ejecutar",
+    "corre",
+    "haz",
+    "inicia",
+    "lanza"
+  ],
+  "keep": [
+    "guarda",
+    "guardar",
+    "graba",
+    "grabar"
+  ],
+  "this": [
+    "esto",
+    "eso",
+    "lo que hiciste"
+  ],
+  "called": [
+    "llamada",
+    "llamado",
+    "con el nombre",
+    "como"
+  ],
+  "with": [
+    "con",
+    "sobre",
+    "para"
+  ],
+  "others": [
+    "el",
+    "ella",
+    "ellos",
+    "ellas"
+  ]
+}

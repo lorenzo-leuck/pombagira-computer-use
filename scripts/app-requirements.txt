@@ -1,0 +1,10 @@
+# The app's Python packages, for scripts/setup.sh and the CI. Dexter's client comes from its release v0.1.2.
+https://github.com/Steelman-Labs/dexter/releases/download/v0.1.2/dexter_interfaces-0.1.2-py3-none-any.whl
+https://github.com/Steelman-Labs/dexter/releases/download/v0.1.2/dexter_client-0.1.2-py3-none-any.whl
+https://github.com/Steelman-Labs/dexter/releases/download/v0.1.2/dexter_adapter_linux-0.1.2-py3-none-manylinux_2_39_x86_64.whl
+jeepney
+evdev
+pillow
+numpy
+httpx
+pytest

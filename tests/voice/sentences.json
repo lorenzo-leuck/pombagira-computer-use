@@ -1,0 +1,70 @@
+{
+  "en1": [
+    "alloy",
+    "Open text and the browser."
+  ],
+  "en2": [
+    "alloy",
+    "Put the text on the left, and the browser on the right."
+  ],
+  "en3": [
+    "alloy",
+    "Search for tomorrow's weather, actually, the weekend's."
+  ],
+  "en4": [
+    "alloy",
+    "Write a short summary in the text file."
+  ],
+  "en5": [
+    "alloy",
+    "Drag the beach photo into the Trip folder."
+  ],
+  "pt1": [
+    "nova",
+    "Abre o editor de texto e o navegador."
+  ],
+  "pt2": [
+    "nova",
+    "Coloca o texto na esquerda e o navegador na direita."
+  ],
+  "pt3": [
+    "nova",
+    "Pesquisa a previsão do tempo de amanhã. Na verdade, do fim de semana."
+  ],
+  "pt4": [
+    "nova",
+    "Escreve um resumo curto no arquivo de texto."
+  ],
+  "pt5": [
+    "nova",
+    "Arrasta a foto beach para a pasta Trip."
+  ],
+  "close-pt": [
+    "onyx",
+    "Fecha a calculadora."
+  ],
+  "close-en": [
+    "alloy",
+    "Close the calculator."
+  ],
+  "stop": [
+    "alloy",
+    "Stop."
+  ],
+  "yes": [
+    "ash",
+    "Yes."
+  ],
+  "sim": [
+    "nova",
+    "Sim."
+  ],
+  "no": [
+    "ash",
+    "No."
+  ],
+  "nao": [
+    "nova",
+    "Não."
+  ]
+}

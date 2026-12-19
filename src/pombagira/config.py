@@ -1,0 +1,103 @@
+"""Settings. Defaults here, changes in ~/.config/pombagira/config.json."""
+
+import json
+import os
+import socket
+from pathlib import Path
+
+APP_ID = "io.github.abc_codes.Pombagira"
+ROOT = Path(__file__).resolve().parents[2]
+HOME = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "pombagira"
+MODELS = Path(os.environ.get("POMBA_MODELS") or ROOT / "models")
+
+PORTUGUESE = (os.environ.get("LANGUAGE") or os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES")
+              or os.environ.get("LANG", "en")).lower().startswith("pt")
+
+DEFAULTS = {
+    "talk_key": "<Super>k",
+    "language": "auto",          # or pt-BR, en-US... Fixing it makes short commands more reliable.
+    "idle_seconds": 300,         # stop listening after this much silence. 0 = never
+    "pause_ms": 900,             # silence that ends a sentence
+    "mouse_model": True,         # run Dexter on the GPU
+    "brain": {
+        "api": "responses",      # "responses" (OpenAI) or "chat" (any OpenAI-compatible server)
+        "base_url": "https://api.openai.com/v1",
+        "model": "gpt-6-luna",
+        "tier": "priority",      # OpenAI's Fast mode: twice the price, steadier speed
+        "effort": "none",
+        "key_env": "OPENAI_API_KEY",
+        "max_turns": 12,
+    },
+}
+
+
+def load():
+    config = json.loads(json.dumps(DEFAULTS))
+    try:
+        mine = json.loads((HOME / "config.json").read_text())
+    except FileNotFoundError:
+        mine = {}
+    config["brain"] |= mine.pop("brain", {})
+    config |= mine
+    if os.environ.get("POMBA_BRAIN"):     # tests: another planner for one run, like a local model
+        config["brain"] |= json.loads(os.environ["POMBA_BRAIN"])
+    return config
+
+
+def save(config):
+    """Writes only what differs from the defaults, so later defaults still reach the user."""
+    mine = {k: v for k, v in config.items() if k != "brain" and v != DEFAULTS.get(k)}
+    brain = {k: v for k, v in config["brain"].items() if v != DEFAULTS["brain"].get(k)}
+    if brain:
+        mine["brain"] = brain
+    write_private(HOME / "config.json", json.dumps(mine, indent=2, ensure_ascii=False) + "\n")
+
+
+def write_private(path, text):
+    """Replaces a file in one step. Only this user can read it."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    new = path.with_name(path.name + ".new")
+    new.unlink(missing_ok=True)
+    with os.fdopen(os.open(new, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as f:
+        f.write(text)
+    new.replace(path)
+
+
+def read_env(path):
+    try:
+        lines = path.read_text().splitlines()
+    except FileNotFoundError:
+        return {}
+    pairs = (line.strip().removeprefix("export ").partition("=") for line in lines if not line.lstrip().startswith("#"))
+    return {key.strip(): value.strip().strip("\"'") for key, _, value in pairs if key.strip()}
+
+
+def secret(name):
+    """Reads a key from the environment, then from the keys saved in the app, then from the project's .env."""
+    return os.environ.get(name) or read_env(HOME / "keys.env").get(name) or read_env(ROOT / ".env").get(name) or None
+
+
+def save_secret(name, value):
+    keys = read_env(HOME / "keys.env") | {name: value.strip()}
+    write_private(HOME / "keys.env", "".join(f"{k}={v}\n" for k, v in keys.items() if v))
+
+
+def wire():
+    """A connection to a helper process, used as its stdin and stdout.
+
+    Never a pipe: another program of this user can open a pipe of ours through /proc/PID/fd and write
+    lines into it (fake speech, fake orders). A socket cannot be opened that way.
+    Returns (ours, theirs); close `theirs` once the helper has started.
+    """
+    return socket.socketpair()
+
+
+def own_wire():
+    """In a helper: takes stdin and stdout for itself, so its own children cannot inherit them."""
+    reading = os.fdopen(os.dup(0), "r", encoding="utf-8")
+    writing = os.fdopen(os.dup(1), "w", encoding="utf-8")
+    nothing = os.open(os.devnull, os.O_RDWR)
+    os.dup2(nothing, 0)
+    os.dup2(2, 1)
+    os.close(nothing)
+    return reading, writing

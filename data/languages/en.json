@@ -1,0 +1,185 @@
+{
+  "name": "English",
+  "common": [
+    "a",
+    "actually",
+    "an",
+    "and",
+    "are",
+    "by",
+    "close",
+    "drag",
+    "file",
+    "find",
+    "folder",
+    "for",
+    "from",
+    "go",
+    "how",
+    "in",
+    "into",
+    "is",
+    "it",
+    "look",
+    "make",
+    "move",
+    "my",
+    "of",
+    "on",
+    "open",
+    "please",
+    "put",
+    "read",
+    "search",
+    "show",
+    "summary",
+    "text",
+    "that",
+    "the",
+    "this",
+    "to",
+    "today",
+    "tomorrow",
+    "weekend",
+    "what",
+    "with",
+    "write"
+  ],
+  "risky": [
+    "send",
+    "submit",
+    "post",
+    "publish",
+    "share",
+    "reply",
+    "tweet",
+    "buy",
+    "purchase",
+    "order",
+    "pay",
+    "checkout",
+    "subscribe",
+    "donate",
+    "transfer",
+    "book",
+    "delete",
+    "remove",
+    "erase",
+    "trash",
+    "discard",
+    "empty",
+    "uninstall",
+    "format",
+    "wipe",
+    "reset",
+    "revoke",
+    "unsubscribe",
+    "sign",
+    "accept",
+    "agree",
+    "authorize",
+    "allow",
+    "grant",
+    "install",
+    "logout",
+    "log out",
+    "shutdown",
+    "shut down",
+    "restart",
+    "power off"
+  ],
+  "paste": [
+    "paste",
+    "pastes",
+    "pasting",
+    "put",
+    "place",
+    "insert",
+    "add",
+    "write",
+    "move",
+    "transfer*"
+  ],
+  "into": [
+    "to",
+    "into",
+    "in",
+    "on"
+  ],
+  "articles": [
+    "the",
+    "a",
+    "an",
+    "my"
+  ],
+  "paste_places": [
+    "text",
+    "editor",
+    "document",
+    "file",
+    "note",
+    "notes",
+    "email",
+    "e-mail",
+    "chat",
+    "message"
+  ],
+  "remember": [
+    "remember",
+    "from now on",
+    "always",
+    "keep in mind",
+    "note that"
+  ],
+  "forget": [
+    "forget"
+  ],
+  "memory": [
+    "remember",
+    "memory",
+    "notes"
+  ],
+  "save_buttons": [
+    "save"
+  ],
+  "routine": [
+    "routine*",
+    "macro*",
+    "shortcut*"
+  ],
+  "run": [
+    "run",
+    "start",
+    "do",
+    "play",
+    "launch"
+  ],
+  "keep": [
+    "save",
+    "record",
+    "keep",
+    "store"
+  ],
+  "this": [
+    "this",
+    "that",
+    "it",
+    "what you just did"
+  ],
+  "called": [
+    "called",
+    "named",
+    "as"
+  ],
+  "with": [
+    "with",
+    "for"
+  ],
+  "others": [
+    "he",
+    "she",
+    "they",
+    "his",
+    "her"
+  ]
+}
