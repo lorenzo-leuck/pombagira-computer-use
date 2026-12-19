@@ -43,7 +43,8 @@ class Conductor:
         self.aliases = aliases or {}
         self.say = say
         self.bridge = Bridge()
-        self.mouse = MouseServer() if (self.settings["mouse_model"] if mouse is None else mouse) else None
+        wanted = (self.settings["mouse_model"] and config.nvidia()) if mouse is None else mouse   # no card: no mouse model
+        self.mouse = MouseServer() if wanted else None
         self.hands = Hands(self.mouse, SealedTokens(self.bridge))
         self.eyes = Eyes()
         self.agent = Agent(self.bridge, self.hands, self.eyes, ask=self.ask, show=self.show, aliases=self.aliases,

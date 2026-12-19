@@ -1,4 +1,5 @@
-"""Turns microphone sound into text, on the GPU, while the person is still talking.
+"""Turns microphone sound into text while the person is still talking: on an NVIDIA card if there is one,
+else on the processor (slower, but still faster than speech on a recent one).
 
 Runs in its own environment (.venvs/speech). Sound never leaves this computer and is
 never written to disk. One JSON request per line in, one JSON event per line out:
@@ -122,7 +123,7 @@ class Ears:
     def __init__(self, language, pause):
         self.language, self.pause = language, pause
         self.processor = AutoProcessor.from_pretrained(MODEL)
-        self.model = AutoModelForRNNT.from_pretrained(MODEL, device_map="cuda:0")
+        self.model = AutoModelForRNNT.from_pretrained(MODEL, device_map="cuda:0" if torch.cuda.is_available() else "cpu")
         self.processor.set_num_lookahead_tokens(3)
         self.microphone, self.question = None, False
         self.answers = Answers(self.whole)

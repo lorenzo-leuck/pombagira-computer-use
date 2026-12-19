@@ -18,7 +18,7 @@ DEFAULTS = {
     "language": "auto",          # or pt-BR, en-US... Fixing it makes short commands more reliable.
     "idle_seconds": 300,         # stop listening after this much silence. 0 = never
     "pause_ms": 900,             # silence that ends a sentence
-    "mouse_model": True,         # run Dexter on the GPU
+    "mouse_model": True,         # run Dexter on the GPU; ignored without an NVIDIA card
     "brain": {
         "api": "responses",      # "responses" (OpenAI) or "chat" (any OpenAI-compatible server)
         "base_url": "https://api.openai.com/v1",
@@ -29,6 +29,41 @@ DEFAULTS = {
         "max_turns": 12,
     },
 }
+
+
+def moved():
+    """The project folder moved since scripts/setup.sh made its environments, which keep the old path inside."""
+    try:
+        was = (ROOT / ".venvs/.root").read_text().strip()
+    except OSError:
+        try:      # installs from before .venvs/.root: a script names the folder in its first line
+            first = (ROOT / ".venvs/app/bin/pytest").read_text().split("\n", 1)[0]
+        except OSError:
+            return False
+        was = first.removeprefix("#!").removesuffix("/.venvs/app/bin/python")
+    return was != str(ROOT)
+
+
+EXTENSION = ROOT / "gnome-extension" / "bridge@pombagira.local"
+
+
+def shells():
+    """The GNOME Shell versions the extension declares. GNOME refuses it on any other."""
+    return [int(v) for v in json.loads((EXTENSION / "metadata.json").read_text())["shell-version"]]
+
+
+def shell_supported(version):
+    """`version` as GNOME reports it, like "51.0" or "50.beta"."""
+    try:
+        return int(version.split(".")[0]) in shells()
+    except ValueError:
+        return True       # an unusual version string: let GNOME itself decide
+
+
+def nvidia():
+    """An NVIDIA card with its driver loaded. Speech then runs on it; without one it runs on the processor,
+    and the mouse model, about ten seconds a look on a processor, cannot be used."""
+    return Path(os.environ.get("POMBA_NVIDIA_PROC", "/proc/driver/nvidia/version")).exists()
 
 
 def load():

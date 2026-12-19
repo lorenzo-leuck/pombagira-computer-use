@@ -16,7 +16,8 @@ Security section. If you are not sure, open an issue first and describe the idea
 
 ## Getting started
 
-You need Linux with GNOME Shell on Wayland (the extension targets the version in its `metadata.json`) and Python 3.13.
+You need Linux with GNOME Shell on Wayland (the versions listed in the extension's `metadata.json`) and Python 3.13.
+An NVIDIA card is optional: without one, speech runs on the processor and the mouse model is left out.
 
     scripts/setup.sh               # the Python environments in .venvs/ and Dexter in vendor/; no sudo
     scripts/install-extension.sh   # the GNOME extension and the app icon; log out and back in once after it

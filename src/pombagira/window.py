@@ -272,7 +272,7 @@ class Window(Adw.ApplicationWindow):
         self.engine, self.state, self.closing = None, "setup", False
         self.setup_job, self.quiet, self.turn, self.trouble = None, False, None, ""
         self.session, self.session_rows = None, []
-        self.why, self.fix, self.bridge_state = "", None, "missing"
+        self.why, self.fix, self.bridge_state, self.shell = "", None, "missing", ""
 
         self.banner = Adw.Banner()
         self.banner.connect("button-clicked", lambda _b: self.banner_action())
@@ -337,15 +337,21 @@ class Window(Adw.ApplicationWindow):
         self.key = Adw.PasswordEntryRow(show_apply_button=True)
         self.fast = Adw.SwitchRow(title=tr("Fast mode", "Modo rápido"), active=brain["tier"] == "priority",
                                   subtitle=tr("Steadier speed, twice the price", "Velocidade mais estável, dobro do preço"))
+        self.gpu = config.nvidia()
         self.speech = ModelStatus("speech", self)
         speech = Adw.ActionRow(title=tr("Speech", "Fala"), subtitle=tr("Nemotron 3.5, on this computer, 2.6 GB",
-                                                                        "Nemotron 3.5, neste computador, 2,6 GB"))
+                                                                        "Nemotron 3.5, neste computador, 2,6 GB") if self.gpu else
+                               tr("Nemotron 3.5, on this computer's processor (no NVIDIA card: a little slower), 2.6 GB",
+                                  "Nemotron 3.5, no processador deste computador (sem placa NVIDIA: um pouco mais lenta), 2,6 GB"))
         speech.add_suffix(self.speech)
         self.dexter = ModelStatus("dexter", self)
         mouse = Adw.ActionRow(title="Mouse", subtitle=tr("Dexter 0.8B, on this computer, 4.5 GB",
-                                                                       "Dexter 0.8B, neste computador, 4,5 GB"))
-        self.mouse_on = Gtk.Switch(valign=Gtk.Align.CENTER, active=self.settings["mouse_model"],
-                                   tooltip_text=tr("Use this model", "Usar este modelo"))
+                                                         "Dexter 0.8B, neste computador, 4,5 GB") if self.gpu else
+                              tr("Needs an NVIDIA graphics card. Without it, clicks go by the names on the screen",
+                                 "Precisa de uma placa de vídeo NVIDIA. Sem ela, os cliques são pelos nomes na tela"))
+        self.mouse_on = Gtk.Switch(valign=Gtk.Align.CENTER, active=self.settings["mouse_model"] and self.gpu,
+                                   sensitive=self.gpu, tooltip_text=tr("Use this model", "Usar este modelo"))
+        self.dexter.set_visible(self.gpu)
         mouse.add_suffix(self.dexter)
         mouse.add_suffix(self.mouse_on)
         for row in (self.planner, self.address, self.model, self.key, self.fast, speech, mouse):
@@ -573,7 +579,8 @@ class Window(Adw.ApplicationWindow):
                       "tier": "priority" if self.fast.get_active() else "default", "key_env": "OPENAI_API_KEY"}
         self.settings["language"] = LANGUAGES[self.language.get_selected()]
         self.settings["idle_seconds"] = SILENCES[self.silence.get_selected()]
-        self.settings["mouse_model"] = self.mouse_on.get_active()
+        if self.gpu:      # without a card the switch is off, but the choice is kept for when there is one
+            self.settings["mouse_model"] = self.mouse_on.get_active()
         config.save(self.settings)
         self.trouble = ""
         self.refresh()
@@ -610,8 +617,18 @@ class Window(Adw.ApplicationWindow):
     # ---- what is missing
 
     def extension(self):
-        """'ok', 'old' (a log out loads the new one), 'outdated' (an older copy is installed) or 'missing'."""
+        """'ok', 'old' (a log out loads the new one), 'outdated' (an older copy is installed), 'missing',
+        or 'unsupported' (this GNOME is not one the extension is made for: no log out helps)."""
         name = "bridge@pombagira.local"
+        try:
+            self.shell = Gio.bus_get_sync(Gio.BusType.SESSION).call_sync(
+                "org.gnome.Shell", "/org/gnome/Shell", "org.freedesktop.DBus.Properties", "Get",
+                GLib.Variant("(ss)", ("org.gnome.Shell", "ShellVersion")), GLib.VariantType("(v)"),
+                Gio.DBusCallFlags.NONE, 1500).unpack()[0]
+        except GLib.Error:
+            self.shell = ""
+        if self.shell and not config.shell_supported(self.shell):
+            return "unsupported"
         folder = Path(GLib.get_user_data_dir()) / "gnome-shell/extensions" / name
         try:
             wanted = json.loads((config.ROOT / "gnome-extension" / name / "metadata.json").read_text())["version"]
@@ -634,7 +651,7 @@ class Window(Adw.ApplicationWindow):
 
     def programs(self):
         need = ["app/bin/python", "speech/bin/python"] + (["dexter-server/bin/dexter-server"] if self.mouse_on.get_active() else [])
-        return all((config.ROOT / ".venvs" / n).exists() for n in need)
+        return all((config.ROOT / ".venvs" / n).exists() for n in need) and not config.moved()
 
     def refresh_models(self):
         def look():
@@ -667,6 +684,9 @@ class Window(Adw.ApplicationWindow):
         if self.setup_job:
             self.banner.set_title(tr("Installing programs. This takes a few minutes…", "Instalando programas. Leva alguns minutos…"))
             self.banner.set_button_label(None)
+        elif self.bridge_state == "unsupported":
+            self.banner.set_title(tr(f"GNOME {self.shell} is not supported yet", f"O GNOME {self.shell} ainda não é suportado"))
+            self.banner.set_button_label(None)
         elif not programs or self.bridge_state == "missing":
             self.banner.set_title(tr("Some programs need to be installed first", "Alguns programas precisam ser instalados antes"))
             self.banner.set_button_label(tr("Install", "Instalar"))
@@ -679,8 +699,12 @@ class Window(Adw.ApplicationWindow):
             self.banner.set_button_label(tr("Log Out…", "Sair…"))
         # What is missing, and what pressing play does about it. The button never looks dead: it helps.
         fix = None
+        versions = ", ".join(str(v) for v in config.shells())
         if self.setup_job:
             why = tr("Wait for the installation to finish", "Espere a instalação terminar")
+        elif self.bridge_state == "unsupported":
+            why = tr(f"Pombagira works on GNOME {versions}. This computer has GNOME {self.shell}",
+                     f"A Pombagira funciona no GNOME {versions}. Este computador tem o GNOME {self.shell}")
         elif not programs or self.bridge_state == "missing":
             why, fix = tr("Install the programs above to begin", "Instale os programas acima para começar"), self.banner_action
         elif self.bridge_state == "outdated":
@@ -974,6 +998,9 @@ class App(Adw.Application):
         Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), style, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         Gtk.IconTheme.get_for_display(Gdk.Display.get_default()).add_search_path(str(config.ROOT / "data" / "icons"))
         Gtk.Window.set_default_icon_name(config.APP_ID)
+        desktop = Path(GLib.get_user_data_dir()) / "applications" / f"{config.APP_ID}.desktop"
+        if desktop.exists() and f'"{config.ROOT}/scripts/pomba"' not in desktop.read_text():
+            subprocess.Popen([str(SCRIPTS / "install-app.sh")], stdout=subprocess.DEVNULL)   # the folder moved: fix the icon
         play = Gio.SimpleAction.new("play", None)    # scripts/pomba --play: the global shortcut
         play.connect("activate", lambda *_: self.play())
         self.add_action(play)
