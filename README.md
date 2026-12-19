@@ -1,9 +1,11 @@
 # Pombagira Computer Use
 
 Talk to your Linux desktop and it acts while you are still speaking. Speech and mouse run on your
-own graphics card. A small, cheap model plans the rest. The five-sentence demo costs about $0.002.
+own computer. A small, cheap model plans the rest. The five-sentence demo costs about $0.002.
 
-Works on GNOME 51 with Wayland. Needs an NVIDIA card with about 6 GB free.
+Works on GNOME 49, 50 and 51 with Wayland, and Python 3.13. With an NVIDIA card (about 6 GB free) speech runs on it
+and the mouse model can click anything it sees. Without one, speech runs on the processor, a little slower, and clicks
+go by the names on the screen: the mouse model would take seconds for each look there.
 
 ## Start
 

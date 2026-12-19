@@ -52,6 +52,12 @@ if [ "${1:-}" = --remove ]; then
   echo "Removed. Log out and back in to finish."
   exit 0
 fi
+# GNOME refuses an extension made for other versions, quietly: say it here instead.
+shell="$(gnome-shell --version 2>/dev/null | grep -oE '[0-9]+' | head -1 || true)"
+if [ -n "$shell" ] && ! grep -q "\"$shell\"" "$ROOT/gnome-extension/$UUID/metadata.json"; then
+  echo "Warning: this is GNOME $shell, and the extension is made for $(grep -o '"shell-version": \[[^]]*\]' \
+    "$ROOT/gnome-extension/$UUID/metadata.json" | grep -oE '[0-9]+' | paste -sd, -). GNOME will not load it." >&2
+fi
 mkdir -p "$DEST"
 cp "$ROOT/gnome-extension/$UUID/"{extension.js,metadata.json,stylesheet.css} "$DEST/"
 set_enabled on
