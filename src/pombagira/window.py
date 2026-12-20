@@ -838,8 +838,10 @@ class Window(Adw.ApplicationWindow):
             if event["id"] == "screen":
                 waiting = event["state"] == "wait"
                 self.headline.set_label(tr("Choose your screen", "Escolha sua tela") if waiting else tr("Getting ready…", "Preparando…"))
-                self.caption.set_label(tr("In GNOME's window: click the monitor I should control, then press Share",
-                                          "Na janela do GNOME: clique no monitor que vou controlar e aperte Compartilhar")
+                self.caption.set_label(tr('In GNOME\'s window: turn on "Allow Remote Interaction", click the monitor I should '
+                                          "control, then press Share",
+                                          'Na janela do GNOME: ligue "Permitir interação remota", clique no monitor que vou '
+                                          "controlar e aperte Compartilhar")
                                        if waiting else tr("This takes a few seconds", "Isso leva alguns segundos"))
         elif kind == "mouse":
             self.later.set_visible(event["state"] == "wait")

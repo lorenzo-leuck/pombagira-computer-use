@@ -55,7 +55,7 @@ class Robot:
 
     def approve_sharing(self):
         """Clicks through GNOME's "Remote Desktop" dialog, as the user does once."""
-        time.sleep(0.8)            # the app's own helper may be turning the switch on
+        time.sleep(0.8)
         on = subprocess.run(["/usr/bin/python3", str(Path(__file__).with_name("press.py")), "switch"]).returncode == 0
         if not on:
             self.click_at(1533, 463)   # Allow Remote Interaction

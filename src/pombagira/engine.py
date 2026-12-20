@@ -8,12 +8,10 @@ so the microphone never stays on after the window is gone.
 import json
 import os
 import signal
-import subprocess
 import sys
 import threading
 import time
 import uuid
-from pathlib import Path
 
 import httpx
 from dexter_client.errors import PermissionMissing
@@ -107,8 +105,9 @@ def say(en, pt):
 def share(show):
     """GNOME's dialog, at every start: which screen to control.
 
-    GNOME always shows "Allow Remote Interaction" off. A helper turns it on, once, so the person only
-    clicks a monitor and presses Share. If the helper cannot, the pill asks for the switch too.
+    GNOME always shows "Allow Remote Interaction" off, and no app can change how its dialog opens. Turning the
+    switch on from here came a moment late, and a switch that flips by itself is more confusing than one to
+    click. So the person turns it on, and the pill and the window say so.
     """
     # The shortcut starts without the dialog when GNOME remembered the last choice. The play button always asks.
     again = os.environ.get("POMBA_REMEMBER") == "1" and show.hands.tokens.load() is not None
@@ -121,18 +120,9 @@ def share(show):
             time.sleep(1.5)     # GNOME forgot the choice and asks after all
             if show.hands.session is not None:
                 return
-        show.bridge.pill("ask", say("Click the monitor to control, then press Share",
-                                    "Clique no monitor que vou controlar e aperte Compartilhar"), "", 0.0)
+        show.bridge.pill("ask", say('Turn on "Allow Remote Interaction", click a monitor, press Share',
+                                    'Ligue "Permitir interação remota", clique num monitor e aperte Compartilhar'), "", 0.0)
     threading.Thread(target=instruct, daemon=True).start()
-    helper = subprocess.Popen(["/usr/bin/python3", "-I", str(Path(__file__).with_name("switch_on.py")), "60"],
-                              stdout=subprocess.PIPE, stderr=sys.stderr, text=True)
-
-    def switched():
-        if helper.stdout.read().strip() != "on" and show.hands.session is None:
-            print("sharing: could not turn the switch on", file=sys.stderr, flush=True)
-            show.bridge.pill("ask", say('Turn on "Allow Remote Interaction", click a monitor, press Share',
-                                        'Ligue "Permitir interação remota", clique num monitor e aperte Compartilhar'), "", 0.0)
-    threading.Thread(target=switched, daemon=True).start()
     try:
         with show.turn:
             show.hands.open(ask=True)
@@ -140,7 +130,6 @@ def share(show):
         print(f"sharing: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
         raise Fatal(reason(str(e))) from e
     finally:
-        helper.kill()
         if not again:
             show.bridge.pill("idle")
     time.sleep(0.3)   # the fade-out must end before the next text can show

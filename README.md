@@ -20,9 +20,9 @@ Or as a package, for every user of the computer: `scripts/build-deb.sh` builds o
 needs; each user's window then installs the rest, the same way, into `~/.local/share/pombagira` (several GB with the
 models). In a clone everything stays in the project folder instead.
 
-Press play. GNOME asks which screen to control, every time: click your monitor and press **Share**. Pombagira turns on
-GNOME's **Allow Remote Interaction** switch for you, through accessibility, the way a screen reader would (GNOME always
-shows it off). Then it listens. The mouse model finishes loading about half a minute later. The same button stops
+Press play. GNOME asks which screen to control, every time: turn on **Allow Remote Interaction**, click your monitor and
+press **Share**. GNOME always shows that switch off, and an app cannot open the dialog with it on; without it Pombagira
+could see the screen but not use it. Then it listens. The mouse model finishes loading about half a minute later. The same button stops
 everything: microphone, screen sharing and graphics card. Each run is logged in `~/.config/pombagira/runs.log`.
 
 When it asks before sending, deleting, paying or closing, answer out loud: **yes** or **no**, **sim** or **não**.
