@@ -280,6 +280,7 @@ class Window(Adw.ApplicationWindow):
         self.logo = Gtk.Image(icon_name=config.APP_ID, pixel_size=104)    # the play button is the app's logo
         self.play = Gtk.Button(child=self.logo, css_classes=["play", "logo"],
                                halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER)
+        self.play.set_cursor(Gdk.Cursor.new_from_name("pointer"))   # the hand: it reads as a button, not a picture
         self.play.connect("clicked", lambda _b: self.play_or_stop())
         orb = Gtk.Overlay(child=self.rose)
         orb.add_overlay(self.play)
@@ -759,7 +760,8 @@ class Window(Adw.ApplicationWindow):
     def set_state(self, state):
         self.state = state
         self.refresh_routines()      # a routine runs only while Pombagira is on
-        self.set_button(state in ("loading", "live"))
+        # Until GNOME's Share, nothing listens or sees: the logo stays (a click cancels), not the stop square.
+        self.set_button(state == "live", cancel=state == "loading")
         self.pages.set_visible_child_name("setup" if state in ("setup", "stopping") else state)
         self.pages.set_sensitive(state != "stopping")
         self.play.set_sensitive(state != "stopping")
@@ -772,15 +774,15 @@ class Window(Adw.ApplicationWindow):
             self.headline.set_label(tr("Stopping…", "Parando…"))
             self.caption.set_label("")
 
-    def set_button(self, running):
-        """One button: play makes it listen, stop ends everything."""
+    def set_button(self, running, cancel=False):
+        """One button: play makes it listen, stop ends everything. While it starts, the logo cancels."""
         if running:
             self.play.set_icon_name("media-playback-stop-symbolic")
             self.play.remove_css_class("logo")
         else:
             self.play.set_child(self.logo)
             self.play.add_css_class("logo")
-        name = tr("Stop", "Parar") if running else tr("Play", "Começar")
+        name = tr("Stop", "Parar") if running else tr("Cancel", "Cancelar") if cancel else tr("Play", "Começar")
         self.play.set_tooltip_text(name)
         self.play.update_property([Gtk.AccessibleProperty.LABEL], [name])
 
