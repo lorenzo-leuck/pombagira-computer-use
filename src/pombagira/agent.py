@@ -19,7 +19,7 @@ from .runner import screen_index
 from .finder import KINDS, find
 from .gate import Gate
 from .target import find_words, locate, page_words, words_at
-from .draw import BadDrawing, COLORS, canvas, covered, inked, relative, shape, swatch
+from .draw import BadDrawing, COLORS, canvas, covered, inked, on_sheet, relative, shape, sheet_pixels, swatch
 from .hands import Blocked, Hands, HandsError, NoPermission, TakenOver, changed
 
 PERSON_FIRST = 5  # seconds to wait for the person to stop moving the mouse
@@ -746,8 +746,7 @@ class Agent:
                 raise BadDrawing("point needs two numbers, like: point 500 500") from None
             points = [(round(display.x + x * display.w), round(display.y + y * display.h))]
         else:
-            sheet = self.sheet and (display.x + self.sheet[0] * display.w / 1000, display.y + self.sheet[1] * display.h / 1000,
-                                    display.x + self.sheet[2] * display.w / 1000, display.y + self.sheet[3] * display.h / 1000)
+            sheet = self.sheet and sheet_pixels(self.sheet, display)
             known = self.drawn if self.drawn_in == (window["id"], window["rect"]) else []
             points = relative(arg, [p for _, p in known], sheet, display) or shape(arg, display)
         inside = lambda points: all(area.x <= x < area.x + area.w and area.y <= y < area.y + area.h for x, y in points)
@@ -766,10 +765,7 @@ class Agent:
         if name == "draw" and app and "Graphics" in app.get("categories", ()):
             self.find_sheet(area)
             if self.sheet:
-                x0, y0, x1, y1 = (display.x + v * (display.w if i % 2 == 0 else display.h) / 1000
-                                  for i, v in enumerate(self.sheet))
-                margin = 3
-                if not all(x0 - margin <= x <= x1 + margin and y0 - margin <= y <= y1 + margin for x, y in points):
+                if not on_sheet(points, sheet_pixels(self.sheet, display)):
                     raise BadDrawing("that goes outside the canvas, so part of it would not be drawn. Draw it smaller, "
                                      "inside the canvas." + self.edges())
         self.touch()

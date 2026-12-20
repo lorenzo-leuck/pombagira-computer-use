@@ -77,3 +77,15 @@ def test_a_line_drawn_again_over_itself_is_already_there():
     ImageDraw.Draw(before).line((20, 150, 180, 150), fill="black", width=3)
     assert covered(before, [(x, 150) for x in range(30, 171, 5)]) == 1.0
     assert covered(before, [(x, 100) for x in range(30, 171, 5)]) == 0.0
+
+
+def test_the_canvas_check_works_on_a_screen_that_does_not_start_at_the_left():
+    # The person's second monitor: 1920 pixels to the right of the first. x and y must not mix.
+    from types import SimpleNamespace
+    from pombagira.draw import on_sheet, shape, sheet_pixels
+    for display in (SimpleNamespace(x=0, y=0, w=2560, h=1080), SimpleNamespace(x=1920, y=0, w=2560, h=1080),
+                    SimpleNamespace(x=0, y=1080, w=1920, h=1080)):
+        sheet = sheet_pixels((38, 126, 992, 833), display)
+        assert on_sheet(shape("rectangle 350 480 650 720", display), sheet)
+        assert not on_sheet(shape("rectangle 350 480 650 900", display), sheet)
+        assert not on_sheet(shape("rectangle 10 480 650 720", display), sheet)

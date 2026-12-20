@@ -28,6 +28,20 @@ def along(corners):
     return path
 
 
+def sheet_pixels(sheet, display):
+    """The canvas, (left, top, right, bottom) in the units of draw (0 to 1000 of the screen), as screen pixels.
+    The screen may start anywhere on the desktop: x goes with its left and width, y with its top and height."""
+    x0, y0, x1, y1 = sheet
+    return (display.x + x0 * display.w / 1000, display.y + y0 * display.h / 1000,
+            display.x + x1 * display.w / 1000, display.y + y1 * display.h / 1000)
+
+
+def on_sheet(points, pixels, margin=3):
+    """Every point of a stroke on the canvas: else part of it would not be drawn."""
+    x0, y0, x1, y1 = pixels
+    return all(x0 - margin <= x <= x1 + margin and y0 - margin <= y <= y1 + margin for x, y in points)
+
+
 def shape(words, display):
     """Screen points for one stroke. `display` has x, y, w and h."""
     name, _, rest = words.strip().lower().partition(" ")
