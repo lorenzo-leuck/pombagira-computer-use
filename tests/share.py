@@ -37,17 +37,18 @@ def play():
 screen.open()
 wait(lambda: "Press play and talk" in read(), 10)
 check("play opens the dialog", play())
-check("with the switch already on", wait(lambda: screen._script("switch").returncode == 0, 5))
 time.sleep(1)
+check("the switch as GNOME shows it, off: nothing turns it on behind the person's back",
+      screen._script("switch").returncode != 0)
 screen.robot.photo(str(SHOTS / "share-4.png"))
-click(SHARE)
+click(SWITCH, SHARE)
 check("share without a monitor: it says to click one", wait(lambda: "before a monitor was clicked" in read(), 15) and "button: Play" in read())
 time.sleep(4)
 check("and the dialog does not come back by itself", not dialog())
 
 play()
-click(SWITCH, MONITOR, SHARE)
-check("switch turned off on purpose: it stays off, and it explains", wait(lambda: '"Allow Remote Interaction" was off' in read(), 15))
+click(MONITOR, SHARE)
+check("switch left off: it explains", wait(lambda: '"Allow Remote Interaction" was off' in read(), 15))
 screen.robot.photo(str(SHOTS / "share-3.png"))
 
 check("play opens it again", play())
@@ -56,12 +57,12 @@ check("cancelled: it says so", wait(lambda: "No screen was chosen" in read(), 15
 
 play()
 time.sleep(1)
-press("Stop")
-check("stop works while the dialog is open", wait(lambda: "Press play and talk" in read(), 20) and wait(lambda: not dialog(), 5)
+press("Cancel")      # while GNOME's dialog waits, the button is the logo, and it cancels
+check("cancel works while the dialog is open", wait(lambda: "Press play and talk" in read(), 20) and wait(lambda: not dialog(), 5)
       and wait(lambda: not engines(), 8))
 
 play()
-click(MONITOR, SHARE)
+click(SWITCH, MONITOR, SHARE)
 check("no microphone: it says so, and that stays", wait(lambda: "no microphone was found" in read(), 60))
 subprocess.Popen(["pw-loopback", "--capture-props=media.class=Audio/Sink node.name=fakespeaker",
                   "--playback-props=media.class=Audio/Source node.name=fakemic"],
@@ -77,7 +78,7 @@ press("Stop")
 wait(lambda: "Press play and talk" in read(), 20)
 
 play()
-click(REMEMBER, MONITOR, SHARE)
+click(SWITCH, REMEMBER, MONITOR, SHARE)
 check("not remembered: typing works, the mouse is off", wait(lambda: '"forgotten"' in log(), 30) and not dialog())
 press("Stop")
 wait(lambda: "Press play and talk" in read(), 20)
