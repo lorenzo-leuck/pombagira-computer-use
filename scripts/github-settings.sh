@@ -6,8 +6,10 @@
 #
 # What it sets:
 #   - "Report a vulnerability" on the Security tab (private reports, see SECURITY.md)
-#   - main: changed only through pull requests whose CI passed, never force-pushed or deleted.
-#     Admins may still push directly, unless --strict.
+#   - main: changed only through pull requests whose CI passed and that a code owner approved (.github/CODEOWNERS),
+#     never force-pushed or deleted. A review by Claude or anyone else never merges anything by itself.
+#     Admins may still push directly, unless --strict; with --strict they merge their own pull requests past the
+#     approval, since GitHub lets nobody approve their own.
 #   - branches deleted after their pull request is merged
 #   - labels for sorting issues
 set -euo pipefail
@@ -27,7 +29,7 @@ gh repo edit "$REPO" --delete-branch-on-merge >/dev/null
 echo "== Rules for main"
 # The checks are the CI's job names (.github/workflows/ci.yml). Rename a job there, rename it here.
 if [ "$STRICT" = 1 ]; then
-  BYPASS='[]'
+  BYPASS='[{"actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": "pull_request"}]'
 else
   BYPASS='[{"actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": "always"}]'   # 5 is the admin role
 fi
@@ -42,10 +44,10 @@ RULESET="$(cat <<JSON
     {"type": "deletion"},
     {"type": "non_fast_forward"},
     {"type": "pull_request", "parameters": {
-      "required_approving_review_count": 0,
-      "dismiss_stale_reviews_on_push": false,
-      "require_code_owner_review": false,
-      "require_last_push_approval": false,
+      "required_approving_review_count": 1,
+      "dismiss_stale_reviews_on_push": true,
+      "require_code_owner_review": true,
+      "require_last_push_approval": true,
       "required_review_thread_resolution": false}},
     {"type": "required_status_checks", "parameters": {
       "strict_required_status_checks_policy": false,
@@ -71,5 +73,6 @@ label "gnome-extension"  c5def5 "The GNOME Shell extension"
 label "no-nvidia"        c5def5 "Running without an NVIDIA card"
 label "accessibility"    0e8a16 "For people who find a mouse or keyboard hard to use"
 label "security"         b60205 "Safety rules; real vulnerabilities go to the Security tab instead"
+label "claude-review"    d4c5f9 "A maintainer asks Claude to review this pull request"
 
 echo "Done. See https://github.com/$REPO/settings/rules"
