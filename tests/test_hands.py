@@ -1,3 +1,5 @@
+import time
+
 from vla_protocol import Rect
 
 from pombagira.hands import SAFE_TYPING, InputWatch, Streak, view_for, view_sizes
@@ -38,10 +40,13 @@ def test_only_steady_movement_takes_over():
 def test_input_we_did_not_send_is_the_persons():
     seen, idle = [], {"ms": 5000}
     watch = InputWatch(seen.append, idle_ms=lambda: idle["ms"])
-    assert watch.look(now=100) is None                  # five seconds ago, before we started
+    # The clock of the input we send is the real one, which starts near 0 on a fresh machine (the CI's): times here
+    # must come from it too, not from made-up numbers that may be later than it.
+    start = time.monotonic() - 10
+    assert watch.look(now=start) is None                # five seconds ago, before we started
     with watch.ours():
         idle["ms"] = 0
-        assert watch.look(now=200) is None              # while we send, it is ours
+        assert watch.look(now=start + 1) is None        # while we send, it is ours
     idle["ms"] = 50
     assert watch.look(now=watch.sent + 0.08) is None    # ours, arriving a little late
     idle["ms"] = 0
