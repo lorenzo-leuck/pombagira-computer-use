@@ -20,7 +20,7 @@ class Ears:
                             "PYTHONWARNINGS": "ignore"}
         ours, theirs = config.wire()
         self.process = subprocess.Popen(
-            [config.ROOT / ".venvs/speech/bin/python", config.ROOT / "src/pombagira/ears_worker.py",
+            [config.VENVS / "speech/bin/python", config.ROOT / "src/pombagira/ears_worker.py",
              "--language", language, "--pause-ms", str(pause_ms)],
             env=env, stdin=theirs, stdout=theirs, stderr=subprocess.PIPE, text=True)
         theirs.close()

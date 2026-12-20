@@ -2,10 +2,11 @@
 # Creates ~/Pictures/beach.jpg and ~/Pictures/Trip for the demo. Never overwrites anything.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+. "$ROOT/scripts/data-dir.sh"
 PICTURES="$(xdg-user-dir PICTURES)"
 mkdir -p "$PICTURES/Trip"
 if [ -e "$PICTURES/beach.jpg" ]; then echo "$PICTURES/beach.jpg already exists, left alone."; exit 0; fi
-"$ROOT/.venvs/app/bin/python" - "$PICTURES/beach.jpg" <<'PY'
+"$DATA/.venvs/app/bin/python" - "$PICTURES/beach.jpg" <<'PY'
 import sys
 from PIL import Image, ImageDraw
 p = Image.new("RGB", (1200, 800), "#7ec8f2")
