@@ -15,6 +15,11 @@ go by the names on the screen: the mouse model would take seconds for each look 
 That puts Pombagira in the apps list and the dock. Click the icon. The window offers whatever is still missing
 (programs, speech and mouse models, your OpenAI key, one log out), lets you choose the models, and has the play button.
 
+Or as a package, for every user of the computer: `scripts/build-deb.sh` builds one, then
+`sudo apt install ./dist/pombagira_0.1.0_amd64.deb`. Apt installs the app in `/opt/pombagira` with the system packages it
+needs; each user's window then installs the rest, the same way, into `~/.local/share/pombagira` (several GB with the
+models). In a clone everything stays in the project folder instead.
+
 Press play. GNOME asks which screen to control, every time: click your monitor and press **Share**. Pombagira turns on
 GNOME's **Allow Remote Interaction** switch for you, through accessibility, the way a screen reader would (GNOME always
 shows it off). Then it listens. The mouse model finishes loading about half a minute later. The same button stops
