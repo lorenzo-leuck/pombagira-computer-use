@@ -1,4 +1,8 @@
-# Changes here are reviewed by the maintainer: they decide what can control the desktop.
+# The maintainer approves every change before it merges (the rules for main ask a code owner).
+# Claude reviews and comments, but it is not a code owner: its review never lets a change in.
+*                           @lorenzo-leuck
+
+# Above all these: they decide what can control the desktop.
 gnome-extension/            @lorenzo-leuck
 src/pombagira/hands.py      @lorenzo-leuck
 src/pombagira/gate.py       @lorenzo-leuck

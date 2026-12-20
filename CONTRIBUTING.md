@@ -53,6 +53,10 @@ pull request. They never touch your own desktop.
 The first pull request of a new contributor waits for a maintainer to approve its CI run; that is GitHub's default for
 public repositories.
 
+A maintainer may ask Claude to review your pull request (the `claude-review` label). Its review is a set of comments,
+following `REVIEW.md`: it never approves or merges. The maintainer decides, and big changes of direction (another language, framework or
+architecture, a new dependency) need an issue they agreed to before the code.
+
 ## Security
 
 Do not open a public issue for a security problem. Report it privately with GitHub's **Report a vulnerability**
