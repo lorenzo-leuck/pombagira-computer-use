@@ -157,7 +157,7 @@ class Engine:
             log.write(f"\n===== {time.strftime('%Y-%m-%d %H:%M:%S')} play\n")
             log.flush()
             self.process = subprocess.Popen(
-                [str(config.ROOT / ".venvs/app/bin/python"), "-u", "-m", "pombagira.engine"], env=env,
+                [str(config.VENVS / "app/bin/python"), "-u", "-m", "pombagira.engine"], env=env,
                 stdin=theirs, stdout=theirs, stderr=log, start_new_session=True)
         theirs.close()
         self.events = ours.makefile("r", encoding="utf-8")
@@ -651,7 +651,7 @@ class Window(Adw.ApplicationWindow):
 
     def programs(self):
         need = ["app/bin/python", "speech/bin/python"] + (["dexter-server/bin/dexter-server"] if self.mouse_on.get_active() else [])
-        return all((config.ROOT / ".venvs" / n).exists() for n in need) and not config.moved()
+        return all((config.VENVS / n).exists() for n in need) and not config.moved()
 
     def refresh_models(self):
         def look():

@@ -7,7 +7,7 @@
 #   scripts/download-models.sh --status   bytes on disk and in total, per model (quick)
 #   scripts/download-models.sh --check    verify what is on disk, download nothing
 #
-# Files go to ./models, or to $MODELS_DIR, in the standard Hugging Face cache
+# Files go to models/ in the data folder (scripts/data-dir.sh), or to $MODELS_DIR, in the standard Hugging Face cache
 # layout. To use them, start programs with:
 #   HF_HOME=<that folder> HF_HUB_OFFLINE=1
 #
@@ -17,7 +17,8 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-MODELS_DIR="${MODELS_DIR:-$ROOT/models}"
+. "$ROOT/scripts/data-dir.sh"
+MODELS_DIR="${MODELS_DIR:-$DATA/models}"
 
 # Columns: sha256, bytes, path
 DEXTER_REPO=SteelmanLabs/Dexter-1-0.8B   # Apache-2.0

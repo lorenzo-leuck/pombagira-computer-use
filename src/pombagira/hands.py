@@ -463,7 +463,7 @@ class MouseServer:
         self.key = secrets.token_hex(16)
         env = os.environ | {"HF_HOME": str(config.MODELS), "HF_HUB_OFFLINE": "1", "DEXTER_SERVER_KEY": self.key}
         self.process = subprocess.Popen(
-            [config.ROOT / ".venvs/dexter-server/bin/dexter-server", "serve", "--host", "127.0.0.1",
+            [config.VENVS / "dexter-server/bin/dexter-server", "serve", "--host", "127.0.0.1",
              "--port", str(self.port), "--device", "cuda:0"],
             env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
         threading.Thread(target=self._watch, args=(self.process,), daemon=True).start()

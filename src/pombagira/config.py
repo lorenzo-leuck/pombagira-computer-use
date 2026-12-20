@@ -8,7 +8,22 @@ from pathlib import Path
 APP_ID = "io.github.abc_codes.Pombagira"
 ROOT = Path(__file__).resolve().parents[2]
 HOME = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "pombagira"
-MODELS = Path(os.environ.get("POMBA_MODELS") or ROOT / "models")
+
+
+def data_folder(root=ROOT, environ=os.environ):
+    """Where the downloads go: the Python environments, Dexter and the models. In the project itself when it can be
+    written, as in a clone; in the user's own data folder when it cannot, as in /opt after a package installed it.
+    scripts/data-dir.sh decides the same way for the scripts."""
+    if environ.get("POMBA_DATA"):
+        return Path(environ["POMBA_DATA"])
+    if os.access(root, os.W_OK):
+        return root
+    return Path(environ.get("XDG_DATA_HOME") or Path(environ.get("HOME") or Path.home()) / ".local/share") / "pombagira"
+
+
+DATA = data_folder()
+VENVS = DATA / ".venvs"
+MODELS = Path(os.environ.get("POMBA_MODELS") or DATA / "models")
 
 PORTUGUESE = (os.environ.get("LANGUAGE") or os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES")
               or os.environ.get("LANG", "en")).lower().startswith("pt")
@@ -32,16 +47,16 @@ DEFAULTS = {
 
 
 def moved():
-    """The project folder moved since scripts/setup.sh made its environments, which keep the old path inside."""
+    """The data folder moved since scripts/setup.sh made its environments, which keep the old path inside."""
     try:
-        was = (ROOT / ".venvs/.root").read_text().strip()
+        was = (VENVS / ".root").read_text().strip()
     except OSError:
         try:      # installs from before .venvs/.root: a script names the folder in its first line
-            first = (ROOT / ".venvs/app/bin/pytest").read_text().split("\n", 1)[0]
+            first = (VENVS / "app/bin/pytest").read_text().split("\n", 1)[0]
         except OSError:
             return False
         was = first.removeprefix("#!").removesuffix("/.venvs/app/bin/python")
-    return was != str(ROOT)
+    return was != str(DATA)
 
 
 EXTENSION = ROOT / "gnome-extension" / "bridge@pombagira.local"
