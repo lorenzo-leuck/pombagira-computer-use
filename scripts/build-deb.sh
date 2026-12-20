@@ -84,7 +84,10 @@ fi
 POSTRM
 chmod 755 "$STAGE/DEBIAN/postrm"
 
-find "$STAGE/opt" -type d -exec chmod 755 {} +
+# Owned by root and writable only by it, whatever this machine's umask is.
+find "$STAGE" -type d -exec chmod 755 {} +
+find "$STAGE" -type f -perm /111 -exec chmod 755 {} +
+find "$STAGE" -type f ! -perm /111 -exec chmod 644 {} +
 mkdir -p "$ROOT/dist"
 dpkg-deb --root-owner-group -Zxz --build "$STAGE" "$OUT" >/dev/null
 echo "Built $OUT"
