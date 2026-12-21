@@ -10,19 +10,31 @@ cleanup() {
   # Helpers GNOME started for this session carry its folder in their environment.
   for env in /proc/[0-9]*/environ; do
     pid="${env#/proc/}"; pid="${pid%/environ}"
-    [ "$pid" != "$$" ] && grep -qsa "XDG_RUNTIME_DIR=$BOX/run" "$env" && kill "$pid" 2>/dev/null
+    [ "$pid" != "$$" ] && grep -qsa "XDG_RUNTIME_DIR=$BOX/run" "$env" && { kill "$pid" 2>/dev/null || true; }
   done
   sleep 0.5
   for env in /proc/[0-9]*/environ; do
     pid="${env#/proc/}"; pid="${pid%/environ}"
-    [ "$pid" != "$$" ] && grep -qsa "XDG_RUNTIME_DIR=$BOX/run" "$env" && kill -9 "$pid" 2>/dev/null
+    [ "$pid" != "$$" ] && grep -qsa "XDG_RUNTIME_DIR=$BOX/run" "$env" && { kill -9 "$pid" 2>/dev/null || true; }
   done
   rm -rf "$BOX" 2>/dev/null || true
 }
 trap cleanup EXIT
-mkdir -p "$BOX"/{home,run,data/gnome-shell/extensions,config,cache}
+mkdir -p "$BOX"/{home,run,data/gnome-shell/extensions,data/applications,config,cache}
 chmod 700 "$BOX/run"
-cp -r "$ROOT/gnome-extension/$UUID" "$BOX/data/gnome-shell/extensions/"
+# With the .deb installed, GNOME would open that Pombagira and the tests would test it. Its icon must start this one.
+ICON=io.github.abc_codes.Pombagira.desktop
+if [ -f "/usr/share/applications/$ICON" ]; then
+  sed "s|/opt/pombagira|$ROOT|" "/usr/share/applications/$ICON" >"$BOX/data/applications/$ICON"
+fi
+# NEW_ACCOUNT=1: like the first login after the .deb was installed. The extension is in the system, turned off.
+if [ "${NEW_ACCOUNT:-0}" = 1 ]; then
+  mkdir -p "$BOX/system/gnome-shell/extensions"
+  cp -r "$ROOT/gnome-extension/$UUID" "$BOX/system/gnome-shell/extensions/"
+  export XDG_DATA_DIRS="$BOX/system:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+else
+  cp -r "$ROOT/gnome-extension/$UUID" "$BOX/data/gnome-shell/extensions/"
+fi
 # REAL_APPS=1 copies your app list and usage history, to test names. Never launch apps with it.
 if [ "${REAL_APPS:-0}" = 1 ]; then
   cp -rL "$HOME/.local/share/applications" "$BOX/data/" 2>/dev/null || true
@@ -62,7 +74,7 @@ env -u DISPLAY -u WAYLAND_DISPLAY -u DBUS_SESSION_BUS_ADDRESS -u XAUTHORITY \
   GSETTINGS_BACKEND=keyfile XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=GNOME \
   POMBA_TEST_SESSION="${POMBA_TEST_SESSION:-1}" \
   dbus-run-session -- bash -c '
-    gsettings set org.gnome.shell enabled-extensions "[\"$UUID\"]"
+    [ "${NEW_ACCOUNT:-0}" = 1 ] || gsettings set org.gnome.shell enabled-extensions "[\"$UUID\"]"
     gsettings set org.gnome.shell welcome-dialog-last-shown-version 999
     gsettings set org.gnome.shell favorite-apps "$FAVORITES"
     # Private sound and video server, so screen sharing works without touching yours.
@@ -75,7 +87,8 @@ env -u DISPLAY -u WAYLAND_DISPLAY -u DBUS_SESSION_BUS_ADDRESS -u XAUTHORITY \
       --virtual-monitor 2560x1080 --virtual-monitor 1920x1080 >"$BOX/shell.log" 2>&1 &
     SHELL_PID=$!
     export WAYLAND_DISPLAY=pomba-test
-    for _ in $(seq 200); do
+    [ "${NEW_ACCOUNT:-0}" = 1 ] && sleep 6
+    for _ in $(seq $([ "${NEW_ACCOUNT:-0}" = 1 ] && echo 1 || echo 200)); do
       gdbus call --session --dest local.pombagira.Bridge --object-path /local/pombagira/Bridge \
         --method local.pombagira.Bridge.Version >/dev/null 2>&1 && break
       sleep 0.1

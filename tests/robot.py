@@ -3,6 +3,7 @@
 Uses GNOME's private remote-control service, which only the hidden session needs.
 """
 from pathlib import Path
+import os
 import subprocess
 import shutil
 import threading
@@ -55,16 +56,19 @@ class Robot:
 
     def approve_sharing(self):
         """Clicks through GNOME's "Remote Desktop" dialog, as the user does once."""
+        # The dialog takes a moment to answer to clicks, so look at the switch instead of trusting the time.
+        on = lambda: subprocess.run(["/usr/bin/python3", str(Path(__file__).with_name("press.py")), "switch"]).returncode == 0
         time.sleep(0.8)
-        on = subprocess.run(["/usr/bin/python3", str(Path(__file__).with_name("press.py")), "switch"]).returncode == 0
-        if not on:
+        for _ in range(5):
+            if on():
+                break
             self.click_at(1533, 463)   # Allow Remote Interaction
-            time.sleep(0.2)
+            time.sleep(0.6)
         self.click_at(1160, 667)   # the first monitor
         time.sleep(0.2)
         self.click_at(1566, 329)   # Share
 
     def photo(self, path):
         _, used = self.call("org.gnome.Shell.Screenshot", "/org/gnome/Shell/Screenshot", "org.gnome.Shell.Screenshot",
-                            "Screenshot", "bbs", (True, False, "/tmp/pomba-photo.png"))
+                            "Screenshot", "bbs", (True, False, f"/tmp/pomba-photo-{os.getpid()}.png"))
         shutil.move(used, path)
