@@ -64,6 +64,7 @@ missing_bytes() {
     [ -n "$sha" ] || continue
     [ -f "$dir/$path" ] && continue
     have=$(stat -c %s "$dir/$path.part" 2>/dev/null || echo 0)
+    [ "$have" -lt "$size" ] || have=$((size - 1))      # all here but not checked yet: not installed
     total=$((total + size - have))
   done <<<"$files"
   echo "$total"

@@ -3,6 +3,7 @@
 # Everything goes into the data folder: .venvs/ (Python packages) and vendor/ (Dexter). In a clone that is the
 # project itself; where the project cannot be written, as in /opt, it is ~/.local/share/pombagira (data-dir.sh).
 # Package downloads are cached in ~/.cache/uv. Safe to run again.
+# The window reads the "== name: text" lines and uv's own to show the progress (src/pombagira/progress.py).
 #
 # Two separate environments, because Dexter pins transformers 5.3.0
 # and the speech model needs 5.13 or newer.
@@ -33,7 +34,13 @@ mkdir -p .venvs vendor
 NVIDIA=0
 [ -e /proc/driver/nvidia/version ] && NVIDIA=1
 
-echo "== uv (package installer)"
+plan="uv"
+[ -n "$PY" ] || plan+=" python"
+[ "$NVIDIA" = 0 ] || plan+=" dexter dexter-server"
+echo "== plan: $plan app speech"
+touch .venvs/.installing      # gone only at the end: a stopped installation must not look finished
+
+echo "== uv: package installer"
 if [ ! -x .venvs/tools/bin/uv ]; then
   rm -rf .venvs/tools
   "$BOOT" -m venv .venvs/tools 2>/dev/null || {
@@ -43,33 +50,39 @@ fi
 UV="$DATA/.venvs/tools/bin/uv"
 
 if [ -z "$PY" ]; then
-  echo "== Python 3.13 (into .venvs/python: this system has $("$BOOT" --version 2>&1))"
-  "$UV" python install -q 3.13
+  echo "== python: Python 3.13 (into .venvs/python: this system has $("$BOOT" --version 2>&1))"
+  "$UV" python install 3.13
   PY="$("$UV" python find --managed-python 3.13)"
 fi
 
 if [ "$NVIDIA" = 1 ]; then
-  echo "== Dexter source"
-  [ -d vendor/dexter/.git ] || git clone -q https://github.com/Steelman-Labs/dexter vendor/dexter
-  git -C vendor/dexter checkout -q "$DEXTER_COMMIT"
+  echo "== dexter: Dexter source"
+  if ! git -C vendor/dexter checkout -q "$DEXTER_COMMIT" 2>/dev/null; then      # not here, or cut off halfway
+    rm -rf vendor/dexter.new
+    git clone -q https://github.com/Steelman-Labs/dexter vendor/dexter.new
+    git -C vendor/dexter.new checkout -q "$DEXTER_COMMIT"
+    [ ! -e vendor/dexter ] || mv vendor/dexter "vendor/dexter.old-$(date +%s)"      # may hold somebody's changes
+    mv vendor/dexter.new vendor/dexter
+  fi
 
-  echo "== Dexter server (mouse model)"
+  echo "== dexter-server: packages for the mouse model"
   (cd vendor/dexter/src/server && UV_PROJECT_ENVIRONMENT="$DATA/.venvs/dexter-server" "$UV" sync --no-dev --python "$PY")
 else
-  echo "== No NVIDIA card: skipping the mouse model. Clicks go by the names on the screen."
+  echo "No NVIDIA card: skipping the mouse model. Clicks go by the names on the screen."
 fi
 
-echo "== Dexter client (screen capture and input)"
-[ -x .venvs/app/bin/python ] || "$UV" venv -q --python "$PY" .venvs/app
-"$UV" pip install -q --python .venvs/app/bin/python -r "$ROOT/scripts/app-requirements.txt"
+echo "== app: packages for screen capture and input"
+[ -x .venvs/app/bin/python ] || "$UV" venv -q --clear --python "$PY" .venvs/app
+"$UV" pip install --python .venvs/app/bin/python -r "$ROOT/scripts/app-requirements.txt"
 
-echo "== Speech model"
-[ -x .venvs/speech/bin/python ] || "$UV" venv -q --python "$PY" .venvs/speech
+echo "== speech: packages for the speech model"
+[ -x .venvs/speech/bin/python ] || "$UV" venv -q --clear --python "$PY" .venvs/speech
 if [ "$NVIDIA" = 0 ]; then   # the processor-only build is a few GB smaller
-  "$UV" pip install -q --python .venvs/speech/bin/python --index-url https://download.pytorch.org/whl/cpu torch
+  "$UV" pip install --python .venvs/speech/bin/python --index-url https://download.pytorch.org/whl/cpu torch
 fi
-"$UV" pip install -q --python .venvs/speech/bin/python \
+"$UV" pip install --python .venvs/speech/bin/python \
   "transformers>=5.13,<6" torch accelerate librosa soundfile numpy
 
 echo "$DATA" > .venvs/.root
+rm -f .venvs/.installing
 echo "Setup finished."

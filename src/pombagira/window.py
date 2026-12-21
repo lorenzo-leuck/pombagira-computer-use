@@ -7,6 +7,7 @@ exchange one JSON object per line. Closing the window ends the engine and the mi
 import json
 import math
 import os
+import re
 import signal
 import sqlite3
 import subprocess
@@ -24,6 +25,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gsk, Gtk, Pango  # noqa: E402
 
 from . import config, routines, spending  # noqa: E402
 from .catalog import EFFORT, PLANNERS, PRICES  # noqa: E402
+from .progress import Progress  # noqa: E402
 
 SCRIPTS = config.ROOT / "scripts"
 LANGUAGES = ["auto", "pt-BR", "en-US"]
@@ -48,6 +50,12 @@ def short(tokens):
         if tokens >= size * 0.9995:
             return f"{tokens / size:.1f}{letter}"
     return str(tokens)
+
+
+def size(count):
+    """812 MB, 2.6 GB, in the way the person's language writes it."""
+    text = f"{count / 1e9:.1f} GB" if count >= 0.9995e9 else f"{count / 1e6:.0f} MB"
+    return text.replace(".", ",") if config.PORTUGUESE else text
 
 
 def price_of(sums):
@@ -195,20 +203,25 @@ class Engine:
 
 
 class Job:
-    """A script in the background. `on_end(ok, last words)` runs on the window's thread."""
+    """A script in the background. `on_end(ok, last words)` runs on the window's thread, and so does
+    `on_line(line)` for each line it prints, when given."""
 
-    def __init__(self, command, on_end):
+    def __init__(self, command, on_end, on_line=None):
         self.cancelled = False
-        self.process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                                        stderr=subprocess.PIPE, text=True, errors="replace", start_new_session=True,
-                                        env=DOWNLOADS)
+        self.process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE if on_line else subprocess.DEVNULL,
+                                        stderr=subprocess.STDOUT if on_line else subprocess.PIPE, text=True, errors="replace",
+                                        start_new_session=True, env=DOWNLOADS)
 
         def wait():
-            words = ""
-            for line in self.process.stderr:
+            words = error = ""
+            for line in self.process.stdout if on_line else self.process.stderr:
                 words = line.strip() or words
+                if not error and words.lower().startswith("error:"):
+                    error = words      # uv explains an error in more lines after it
+                if on_line:
+                    GLib.idle_add(lambda text=line.rstrip("\n"): on_line(text) and False)
             ok = self.process.wait() == 0
-            GLib.idle_add(on_end, ok, words.split("\r")[-1])
+            GLib.idle_add(on_end, ok, (error or words).split("\r")[-1])
         threading.Thread(target=wait, daemon=True).start()
 
     def cancel(self):
@@ -219,36 +232,54 @@ class Job:
             pass
 
 
-class ModelStatus(Gtk.Stack):
-    """Installed, a download button, or the progress of a download."""
+class Status(Gtk.Stack):
+    """The end of a row: installed, a button to start, or the progress with a way to stop."""
 
-    def __init__(self, name, window):
+    def __init__(self, button, stop):
         super().__init__(valign=Gtk.Align.CENTER, hhomogeneous=False, vhomogeneous=False)
-        self.name, self.window, self.job, self.timer = name, window, None, 0
         ready = Gtk.Image(icon_name="object-select-symbolic", css_classes=["ready"], tooltip_text=tr("Installed", "Instalado"))
-        self.button = Gtk.Button(label=tr("Download", "Baixar"))
+        self.button = Gtk.Button(label=button)
         self.button.connect("clicked", lambda _b: self.start())
         going = Gtk.Box(spacing=8)
         self.bar = Gtk.ProgressBar(valign=Gtk.Align.CENTER, width_request=90)
         self.percent = Gtk.Label(css_classes=["numeric", "caption"], width_chars=4)
-        stop = Gtk.Button(icon_name="process-stop-symbolic", css_classes=["flat", "circular"],
-                          tooltip_text=tr("Pause the download", "Pausar o download"))
-        stop.connect("clicked", lambda _b: self.job and self.job.cancel())
-        for child in (self.bar, self.percent, stop):
+        halt = Gtk.Button(icon_name="process-stop-symbolic", css_classes=["flat", "circular"], tooltip_text=stop)
+        halt.connect("clicked", lambda _b: self.halt())
+        for child in (self.bar, self.percent, halt):
             going.append(child)
         self.add_named(ready, "ready")
         self.add_named(self.button, "missing")
         self.add_named(going, "going")
 
+    def fill(self, fraction):
+        self.bar.set_fraction(min(1.0, fraction))
+        self.percent.set_label(f"{min(100, int(100 * fraction))}%")
+
+
+class ModelStatus(Status):
+    """One model. Its row says how much has arrived."""
+
+    installed = False
+
+    def __init__(self, name, window):
+        super().__init__(tr("Download", "Baixar"), tr("Pause the download", "Pausar o download"))
+        self.name, self.window, self.job, self.timer, self.have, self.total = name, window, None, 0, 0, 0
+
     def update(self, have, total):
-        self.installed = have >= total
-        self.bar.set_fraction(have / total)
-        self.percent.set_label(f"{100 * have // total}%")
+        self.have, self.total, self.installed = have, total, have >= total
+        self.fill(have / total)
         if not self.job:
             self.button.set_label(tr("Download", "Baixar") if not have else tr("Resume", "Continuar"))
             self.set_visible_child_name("ready" if self.installed else "missing")
 
-    installed = False
+    @property
+    def news(self):
+        """What the row says while it downloads, else ''."""
+        if not self.job or not self.total:
+            return ""
+        if self.total - self.have < 100:      # the script holds back a byte of each file it has not checked
+            return tr("Checking the files…", "Conferindo os arquivos…")
+        return tr(f"Downloading: {size(self.have)} of {size(self.total)}", f"Baixando: {size(self.have)} de {size(self.total)}")
 
     def start(self):
         self.job = Job([str(SCRIPTS / "download-models.sh"), self.name], self.ended)
@@ -256,12 +287,50 @@ class ModelStatus(Gtk.Stack):
         self.timer = GLib.timeout_add(1000, self.window.refresh_models)
         self.window.refresh()
 
+    def halt(self):
+        self.window.queue.clear()
+        if self.job:
+            self.job.cancel()
+
     def ended(self, ok, words):
         GLib.source_remove(self.timer)
         cancelled, self.job = self.job.cancelled, None
-        if not ok and not cancelled:
-            self.window.toast(words.removeprefix("Error: ") or tr("The download stopped", "O download parou"))
+        if not ok:
+            self.window.queue.clear()
+            if not cancelled:
+                self.window.toast(words.removeprefix("Error: ") or tr("The download stopped", "O download parou"))
         self.window.refresh_models()
+        self.window.next_download()
+
+
+class PackagesStatus(Status):
+    """The programs the models run on. Its row names what is being downloaded or installed."""
+
+    NAMES = {"uv": ("package installer", "instalador de pacotes"), "python": ("Python 3.13", "Python 3.13"),
+             "dexter": ("Dexter, for the mouse", "Dexter, para o mouse"),
+             "dexter-server": ("packages for the mouse", "pacotes do mouse"),
+             "app": ("packages for the screen and keyboard", "pacotes da tela e do teclado"),
+             "speech": ("packages for speech", "pacotes da fala"),
+             "extension": ("GNOME extension", "extensão do GNOME")}
+
+    def __init__(self, window):
+        super().__init__(tr("Install", "Instalar"), tr("Pause the installation", "Pausar a instalação"))
+        self.window = window
+
+    def start(self):
+        self.window.install()
+
+    def halt(self):
+        if self.window.setup_job:
+            self.window.setup_job.cancel()
+
+    @staticmethod
+    def news(progress):
+        step = tr(*PackagesStatus.NAMES.get(progress.step, ("starting", "começando")))
+        if progress.package:
+            return tr(f"Downloading {step}: {progress.package}, {size(progress.got)} of {size(progress.total)}",
+                      f"Baixando {step}: {progress.package}, {size(progress.got)} de {size(progress.total)}")
+        return tr(f"Installing {step}…", f"Instalando {step}…")
 
 
 class Window(Adw.ApplicationWindow):
@@ -270,6 +339,8 @@ class Window(Adw.ApplicationWindow):
                          width_request=360, height_request=480)
         self.settings = config.load()
         self.engine, self.state, self.closing = None, "setup", False
+        self.queue, self.progress, self.setup_timer = [], None, 0      # models to download next, the installation
+        self.setup_error = ""
         self.setup_job, self.quiet, self.turn, self.trouble = None, False, None, ""
         self.session, self.session_rows = None, []
         self.why, self.fix, self.bridge_state, self.shell = "", None, "missing", ""
@@ -324,6 +395,11 @@ class Window(Adw.ApplicationWindow):
     def build_setup(self):
         page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=20)
         brain = self.settings["brain"]
+        self.installation = Adw.PreferencesGroup(title=tr("Installation", "Instalação"), visible=False)
+        self.packages = PackagesStatus(self)
+        self.packages_row = Adw.ActionRow(title=tr("Packages", "Pacotes"), subtitle_lines=2)
+        self.packages_row.add_suffix(self.packages)
+        self.installation.add(self.packages_row)
         models = Adw.PreferencesGroup(title=tr("Models", "Modelos"))
         names = [f"{name}, {tr(en, pt)}" for _id, name, en, pt, _e, _p in PLANNERS]
         self.planner = Adw.ComboRow(title=tr("Thinking", "Raciocínio"), subtitle="Online",
@@ -340,21 +416,23 @@ class Window(Adw.ApplicationWindow):
                                   subtitle=tr("Steadier speed, twice the price", "Velocidade mais estável, dobro do preço"))
         self.gpu = config.nvidia()
         self.speech = ModelStatus("speech", self)
-        speech = Adw.ActionRow(title=tr("Speech", "Fala"), subtitle=tr("Nemotron 3.5, on this computer, 2.6 GB",
-                                                                        "Nemotron 3.5, neste computador, 2,6 GB") if self.gpu else
-                               tr("Nemotron 3.5, on this computer's processor (no NVIDIA card: a little slower), 2.6 GB",
-                                  "Nemotron 3.5, no processador deste computador (sem placa NVIDIA: um pouco mais lenta), 2,6 GB"))
+        speech = Adw.ActionRow(title=tr("Speech", "Fala"))
+        self.speech_about = (tr("Nemotron 3.5, on this computer, 2.6 GB",
+                                "Nemotron 3.5, neste computador, 2,6 GB") if self.gpu else
+                             tr("Nemotron 3.5, on this computer's processor (no NVIDIA card: a little slower), 2.6 GB",
+                                "Nemotron 3.5, no processador deste computador (sem placa NVIDIA: um pouco mais lenta), 2,6 GB"))
         speech.add_suffix(self.speech)
         self.dexter = ModelStatus("dexter", self)
-        mouse = Adw.ActionRow(title="Mouse", subtitle=tr("Dexter 0.8B, on this computer, 4.5 GB",
-                                                         "Dexter 0.8B, neste computador, 4,5 GB") if self.gpu else
-                              tr("Needs an NVIDIA graphics card. Without it, clicks go by the names on the screen",
-                                 "Precisa de uma placa de vídeo NVIDIA. Sem ela, os cliques são pelos nomes na tela"))
+        mouse = Adw.ActionRow(title="Mouse")
+        self.mouse_about = (tr("Dexter 0.8B, on this computer, 4.5 GB", "Dexter 0.8B, neste computador, 4,5 GB") if self.gpu else
+                            tr("Needs an NVIDIA graphics card. Without it, clicks go by the names on the screen",
+                               "Precisa de uma placa de vídeo NVIDIA. Sem ela, os cliques são pelos nomes na tela"))
         self.mouse_on = Gtk.Switch(valign=Gtk.Align.CENTER, active=self.settings["mouse_model"] and self.gpu,
                                    sensitive=self.gpu, tooltip_text=tr("Use this model", "Usar este modelo"))
         self.dexter.set_visible(self.gpu)
         mouse.add_suffix(self.dexter)
         mouse.add_suffix(self.mouse_on)
+        self.speech_row, self.mouse_row = speech, mouse
         for row in (self.planner, self.address, self.model, self.key, self.fast, speech, mouse):
             models.add(row)
 
@@ -377,6 +455,7 @@ class Window(Adw.ApplicationWindow):
         self.screens.add(self.screens_row)
         monitors = Gdk.Display.get_default().get_monitors()
         monitors.connect("items-changed", lambda *_: self.count_screens())
+        page.append(self.installation)
         page.append(models)
         page.append(voice)
         page.append(self.screens)
@@ -630,9 +709,11 @@ class Window(Adw.ApplicationWindow):
             self.shell = ""
         if self.shell and not config.shell_supported(self.shell):
             return "unsupported"
-        folder = Path(GLib.get_user_data_dir()) / "gnome-shell/extensions" / name
+        # The user's copy wins over the one the package puts in the system, as in GNOME itself.
+        folders = [Path(d) / "gnome-shell/extensions" / name for d in (GLib.get_user_data_dir(), *GLib.get_system_data_dirs())]
+        folder = next((f for f in folders if (f / "extension.js").exists()), folders[0])
         try:
-            wanted = json.loads((config.ROOT / "gnome-extension" / name / "metadata.json").read_text())["version"]
+            wanted = json.loads((config.EXTENSION / "metadata.json").read_text())["version"]
             on_disk = json.loads((folder / "metadata.json").read_text())["version"]
         except (OSError, ValueError, KeyError):
             on_disk = wanted = 0
@@ -652,7 +733,8 @@ class Window(Adw.ApplicationWindow):
 
     def programs(self):
         need = ["app/bin/python", "speech/bin/python"] + (["dexter-server/bin/dexter-server"] if self.mouse_on.get_active() else [])
-        return all((config.VENVS / n).exists() for n in need) and not config.moved()
+        whole = not (config.VENVS / ".installing").exists()      # a stopped installation leaves this behind
+        return whole and all((config.VENVS / n).exists() for n in need) and not config.moved()
 
     def refresh_models(self):
         def look():
@@ -680,38 +762,44 @@ class Window(Adw.ApplicationWindow):
             return
         self.bridge_state = self.extension()
         programs = self.programs()
-        self.banner.set_revealed(not programs or self.bridge_state != "ok")
-        self.banner.set_sensitive(not self.setup_job)
-        if self.setup_job:
-            self.banner.set_title(tr("Installing programs. This takes a few minutes…", "Instalando programas. Leva alguns minutos…"))
-            self.banner.set_button_label(None)
-        elif self.bridge_state == "unsupported":
+        self.show_installation(programs)
+        busy = self.setup_job or self.speech.job or self.dexter.job
+        self.banner.set_revealed(not busy and (not programs or self.bridge_state != "ok"))
+        if self.bridge_state == "unsupported":
             self.banner.set_title(tr(f"GNOME {self.shell} is not supported yet", f"O GNOME {self.shell} ainda não é suportado"))
             self.banner.set_button_label(None)
-        elif not programs or self.bridge_state == "missing":
-            self.banner.set_title(tr("Some programs need to be installed first", "Alguns programas precisam ser instalados antes"))
+        elif not programs:
+            self.banner.set_title(tr("One click installs everything it needs", "Um clique instala tudo o que falta"))
             self.banner.set_button_label(tr("Install", "Instalar"))
+        elif self.bridge_state == "missing":
+            self.banner.set_title(tr("The GNOME extension needs to be turned on", "A extensão do GNOME precisa ser ligada"))
+            self.banner.set_button_label(tr("Turn On", "Ligar"))
         elif self.bridge_state == "outdated":
             self.banner.set_title(tr("Pombagira was updated: its GNOME extension needs updating too",
                                      "A Pombagira foi atualizada: a extensão do GNOME também precisa ser"))
             self.banner.set_button_label(tr("Update", "Atualizar"))
         elif self.bridge_state == "old":
-            self.banner.set_title(tr("Log out once to finish the installation", "Saia da sessão uma vez para concluir a instalação"))
+            self.banner.set_title(tr("Last step: log out once. GNOME only finds new extensions at login",
+                                     "Último passo: saia da sessão uma vez. O GNOME só acha extensões novas ao entrar"))
             self.banner.set_button_label(tr("Log Out…", "Sair…"))
         # What is missing, and what pressing play does about it. The button never looks dead: it helps.
         fix = None
         versions = ", ".join(str(v) for v in config.shells())
         if self.setup_job:
-            why = tr("Wait for the installation to finish", "Espere a instalação terminar")
+            why = tr("Installing the packages…", "Instalando os pacotes…")
         elif self.bridge_state == "unsupported":
             why = tr(f"Pombagira works on GNOME {versions}. This computer has GNOME {self.shell}",
                      f"A Pombagira funciona no GNOME {versions}. Este computador tem o GNOME {self.shell}")
-        elif not programs or self.bridge_state == "missing":
-            why, fix = tr("Install the programs above to begin", "Instale os programas acima para começar"), self.banner_action
+        elif not programs:
+            why, fix = tr("Install the packages to begin", "Instale os pacotes para começar"), self.banner_action
+        elif self.bridge_state == "missing":
+            why, fix = tr("Turn on the GNOME extension to begin", "Ligue a extensão do GNOME para começar"), self.banner_action
         elif self.bridge_state == "outdated":
             why, fix = tr("Update the GNOME extension to begin", "Atualize a extensão do GNOME para começar"), self.banner_action
-        elif self.speech.job or self.dexter.job:
-            why = tr("Wait for the download to finish", "Espere o download terminar")
+        elif self.speech.job:
+            why = tr("Downloading the speech model…", "Baixando o modelo de fala…")
+        elif self.dexter.job:
+            why = tr("Downloading the mouse model…", "Baixando o modelo do mouse…")
         elif not self.speech.installed:
             why, fix = tr("Download the speech model to begin", "Baixe o modelo de fala para começar"), self.speech.button
         elif self.mouse_on.get_active() and not self.dexter.installed:
@@ -732,23 +820,78 @@ class Window(Adw.ApplicationWindow):
         self.caption.set_label(tr("Pombagira opens apps, arranges windows, searches, writes and uses the mouse for you.",
                                   "A Pombagira abre apps, organiza janelas, pesquisa, escreve e usa o mouse por você."))
 
+    def show_installation(self, programs):
+        """The rows about what is on this computer. The models are grey until their packages are there."""
+        self.installation.set_visible(not programs)
+        self.packages.set_visible_child_name("going" if self.setup_job else "missing")
+        self.packages.button.set_sensitive(self.bridge_state != "unsupported")
+        stopped = (config.VENVS / ".installing").exists()
+        self.packages.button.set_label(tr("Continue", "Continuar") if stopped else tr("Install", "Instalar"))
+        if self.progress:
+            self.packages.fill(self.progress.fraction)
+            self.packages_row.set_subtitle(GLib.markup_escape_text(PackagesStatus.news(self.progress)))
+        elif self.setup_error:
+            self.packages_row.set_subtitle(GLib.markup_escape_text(tr("Stopped: ", "Parou: ") + self.setup_error))
+        else:
+            self.packages_row.set_subtitle(tr("Python and PyTorch, about 8 GB. The models come next",
+                                              "Python e PyTorch, uns 8 GB. Os modelos vêm em seguida") if self.gpu else
+                                           tr("Python and PyTorch, for speech. The speech model comes next",
+                                              "Python e PyTorch, para a fala. O modelo de fala vem em seguida"))
+        for row, status, about in ((self.speech_row, self.speech, self.speech_about), (self.mouse_row, self.dexter, self.mouse_about)):
+            row.set_sensitive(programs)
+            row.set_subtitle(status.news or about)
+
+    def install(self):
+        """Everything that is missing, in one go: packages, the GNOME extension, then the models."""
+        if self.setup_job:
+            return
+        command = f'"{SCRIPTS}/install-extension.sh"'
+        self.queue, self.setup_error = [], ""
+        log = config.HOME / "setup.log"      # what went wrong can be read, and sent, later
+        log.parent.mkdir(parents=True, exist_ok=True)
+        log.write_text("")
+
+        def on_line(line):
+            with log.open("a") as f:
+                f.write(line + "\n")
+            if self.progress:
+                self.progress.feed(line)
+        if not self.programs():
+            command = f'"{SCRIPTS}/setup.sh" && echo "== extension: GNOME extension" && ' + command
+            self.progress = Progress()
+            self.setup_timer = GLib.timeout_add(500, lambda: self.show_installation(False) or GLib.SOURCE_CONTINUE)
+            self.queue = [self.speech] + ([self.dexter] if self.mouse_on.get_active() else [])
+        self.setup_job = Job(["bash", "-c", command], self.setup_ended, on_line)
+        self.refresh()
+
+    def next_download(self):
+        while self.queue and self.state == "setup":
+            status = self.queue.pop(0)
+            if not status.installed and not status.job:
+                status.start()
+                return
+
     def banner_action(self):
         if self.bridge_state == "old" and self.programs():
             Gio.bus_get_sync(Gio.BusType.SESSION).call(   # GNOME itself asks to confirm
                 "org.gnome.SessionManager", "/org/gnome/SessionManager", "org.gnome.SessionManager", "Logout",
                 GLib.Variant("(u)", (0,)), None, Gio.DBusCallFlags.NONE, -1, None, None)
             return
-        command = f'"{SCRIPTS}/install-extension.sh"'
-        if not self.programs():
-            command = f'"{SCRIPTS}/setup.sh" && ' + command
-        self.setup_job = Job(["bash", "-c", command], self.setup_ended)
-        self.refresh()
+        self.install()
 
     def setup_ended(self, ok, words):
-        self.setup_job = None
+        cancelled, self.setup_job, self.progress = self.setup_job.cancelled, None, None
+        if self.setup_timer:
+            GLib.source_remove(self.setup_timer)
+            self.setup_timer = 0
         if not ok:
-            self.toast(words.removeprefix("Error: ") or tr("The installation stopped", "A instalação parou"))
+            self.queue.clear()
+            if not cancelled:
+                self.setup_error = re.sub("^error: ", "", words, flags=re.IGNORECASE) or tr("see setup.log", "veja o setup.log")
+                self.toast(tr("The installation stopped. Details are in ~/.config/pombagira/setup.log",
+                              "A instalação parou. Os detalhes estão em ~/.config/pombagira/setup.log"))
         self.refresh()
+        self.next_download()
         for later in (1, 4):      # GNOME needs a moment to start the extension
             GLib.timeout_add_seconds(later, lambda: self.refresh() and False)
 

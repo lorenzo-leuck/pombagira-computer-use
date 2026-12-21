@@ -1,87 +1,272 @@
+<div align="center">
+
+<img src="assets/logo.png" alt="Pombagira logo" width="150">
+
 # Pombagira Computer Use
 
-Talk to your Linux desktop and it acts while you are still speaking. Speech and mouse run on your
-own computer. A small, cheap model plans the rest. The five-sentence demo costs about $0.002.
+**Control your Linux desktop with your voice. The open-source alternative to OpenAI's Skydive.**
 
-Works on GNOME 49, 50 and 51 with Wayland. It runs on Python 3.13: setup downloads it into the project when the system
-has another version. With an NVIDIA card (about 6 GB free) speech runs on it
-and the mouse model can click anything it sees. Without one, speech runs on the processor, a little slower, and clicks
-go by the names on the screen: the mouse model would take seconds for each look there.
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![GNOME 49 | 50 | 51](https://img.shields.io/badge/GNOME-49%20%7C%2050%20%7C%2051-4a86cf.svg)
+
+[Start](#start) · [What it does](#what-it-does) · [Architecture](#architecture) · [Why these models](#why-these-models) · [Limitations](#limitations) · [Contributing](CONTRIBUTING.md)
+
+</div>
+
+For decades, using a computer has meant learning where to click. That is changing: now you can say what you want, and
+the computer does the clicking.
+
+OpenAI's [Skydive](https://openai.com/index/meet-skydive/) brought this idea to Mac and Windows, inside ChatGPT.
+**Pombagira brings it to Linux as open source:**
+
+- **It acts while you speak.** Apps start opening before you finish the sentence.
+- **Your voice stays on your computer.** The speech and mouse models run locally.
+- **You choose the planner**, the model that turns requests into steps. Use a cloud model or your own server. With the default
+  model, a five-sentence demo costs about $0.002.
+- **It is tested in English and Brazilian Portuguese (pt-BR).** Mix them if you like: it answers in the language you used.
+  In principle it also works in other languages, since the speech model recognizes 32 of them.
+- **It is open source**, under the MIT licence.
+
+> [!WARNING]
+> **This is an early version.** It is already useful, but it makes mistakes, and you may need to repeat a request. Read
+> the [limitations](#limitations) before you start. Fixing them is the first step of the
+> [roadmap](CONTRIBUTING.md#roadmap), and contributions are welcome.
 
 ## Start
 
+### Requirements
+
+| | Needed | Recommended |
+|---|---|---|
+| **System** | GNOME 49, 50 or 51 on Wayland, on a 64-bit Intel or AMD processor | Ubuntu 26.10 with GNOME 51, where it is developed |
+| **Graphics card** | none: speech then runs on the processor | NVIDIA, with 8 GB of video memory or more. Pombagira uses about 6 GB |
+| **Memory (RAM)** | Pombagira uses about 4 GB | 16 GB |
+| **Disk** | about 21 GB | 25 GB free |
+| **Other** | a microphone, an internet connection, and an OpenAI API key or [another planner](#settings) | |
+
+The graphics card works in short bursts, while it recognizes your speech and while the mouse model looks for something
+on the screen. In a test with five voice requests, its average use was about 14%. Pressing stop frees all the
+video memory Pombagira used, so the card is free for games and other apps.
+
+An NVIDIA card is recommended, but not required:
+
+| | With an NVIDIA card | Without one |
+|---|---|---|
+| **Speech** | on the card | on the processor, a little slower |
+| **Clicks** | by name, by the text on the screen, or anything the mouse model can see | by name or by the text on the screen |
+
+### Install
+
+**From a clone.** Everything stays in the project folder:
+
     scripts/install-app.sh
 
-That puts Pombagira in the apps list and the dock. Click the icon. The window offers whatever is still missing
-(programs, speech and mouse models, your OpenAI key, one log out), lets you choose the models, and has the play button.
+**As a package**, for every user of the computer:
 
-Or as a package, for every user of the computer: `scripts/build-deb.sh` builds one, then
-`sudo apt install ./dist/pombagira_0.1.0_amd64.deb`. Apt installs the app in `/opt/pombagira` with the system packages it
-needs; each user's window then installs the rest, the same way, into `~/.local/share/pombagira` (several GB with the
-models). In a clone everything stays in the project folder instead.
+    scripts/build-deb.sh
+    sudo apt install ./dist/pombagira_0.1.0_amd64.deb
 
-Press play. GNOME asks which screen to control, every time: turn on **Allow Remote Interaction**, click your monitor and
-press **Share**. GNOME always shows that switch off, and an app cannot open the dialog with it on; without it Pombagira
-could see the screen but not use it. Then it listens. The mouse model finishes loading about half a minute later. The same button stops
-everything: microphone, screen sharing and graphics card. Each run is logged in `~/.config/pombagira/runs.log`.
+The package itself is small. On first use, the app downloads the rest into `~/.local/share/pombagira` for each user: with
+an NVIDIA card, about 8 GB of packages and 7 GB of models, which take about 21 GB of disk space.
 
-When it asks before sending, deleting, paying or closing, answer out loud: **yes** or **no**, **sim** or **não**.
+Then open Pombagira from its icon:
 
-Copy and paste like a person: "copy the first paragraph", then "paste it in the text editor", or both in one
-sentence. It reads the page with local OCR, selects the text with the mouse, presses Ctrl+C and checks the clipboard.
-It pastes only when you ask. Text longer than the screen: zoom out (Ctrl+minus) or copy it in parts.
+1. Click **Install**. The window shows the progress of each download.
+2. Enter your OpenAI API key.
+3. If the window asks you to, log out and back in. GNOME loads new extensions only at login, so this is needed once.
 
-Settings, files and saving go straight to the system and are checked there, with no picture:
-"turn on dark mode", "volume 30", "bigger text", "turn on the screen reader"; "create a folder Taxes in Documents",
-"rename the beach photo to praia", "move the report to Work", "put the old PDF in the trash" (it asks first); "save it as
-notes in Documents" types the name in the app's own save window, goes to the folder and checks the file is there.
-Files are changed only inside your home folder, and nothing is ever overwritten. The settings it knows are in
-`data/settings.json`: add one with its gsettings key.
+To use it:
 
-Teach it what you want kept: "remember that I sign my emails with Abraço, Ana", or for one app, "remember that in
-Files I want the newest first". Ask "what do you remember?", say "forget all". It keeps only your own words, never
-text from the screen, at most 12 notes plus 5 for each of 10 apps, in `~/.config/pombagira/memory.json`.
-Notes for an app reach the planner only while that app is in use, and never change what needs your yes.
-Facts about common apps (shortcuts, where things are) live in `data/tips.json`, open for anyone to add to.
+1. Press **play**.
+2. In GNOME's window, turn on **Allow Remote Interaction**, click the monitor to control, and press **Share**. GNOME
+   always opens this window with the switch off, and apps cannot change that.
+3. Start talking. The mouse model takes about half a minute more to load.
 
-Routines repeat what you do often. "Save this as a routine called mornings" keeps the request you just made; "create
-a routine research: open the browser and search for whatever I say" keeps a part that changes. Then "run mornings",
-"run research with braille displays". A routine keeps your words, not clicks, so it still works when the screen
-looks different. They are in `~/.config/pombagira/routines.json`, and the **Routines** tab shows them, runs them and
-deletes them.
+Press the same button to stop. This turns off the microphone and screen sharing, and frees the graphics card. Each run is logged in
+`~/.config/pombagira/runs.log`.
 
-With more than one screen, say which: "open the browser on screen 2", "VS Code on the left of screen 1", "abre o
-navegador na tela da direita". Screens are counted from the left, the way you see them: say "show the screen numbers"
-("mostra os números das telas"), or press **Show numbers** in the app, to see a big number on each one. A routine makes a layout:
-arrange your windows by hand and say "save this layout as work" ("salva esse layout como trabalho"). It keeps each
-window's app, screen and side as plain sentences you can read in the Routines tab; later, "run the layout work". A routine of only opening and placing apps runs at once, with no model and no cost.
-It opens and places apps on every screen, but it sees and clicks only on the screen you shared.
+### Try this
 
-When what it heard makes no sense ("he raised this drawing"), it asks first, in the same orange bar: *Did you mean:
-erase this drawing?* Yes does it, no does nothing. Clear requests, even with small mistakes, run without a question.
+1. Open text and the browser.
+2. Put the text on the left, and the browser on the right.
+3. Search for tomorrow's weather, actually, the weekend's.
+4. Write a short summary in the text file.
+5. Drag the beach photo into the Trip folder. *(The window can create the sample photo.)*
 
-When an app opens a window that waits for an answer, what you say next goes to that window. "Save, Discard or
-Cancel?": say the button. A form or "Save As": just say the value, like "my drawing", and it is typed into the empty
-field. It never presses Save or Send for you: say it when you are ready.
+## What it does
+
+| | Say, for example |
+|---|---|
+| **Apps and windows** | "open the browser on the left", "minimize everything" |
+| **Several screens** | "open the browser on screen 2", "show the screen numbers" |
+| **Web** | "search for quantum physics", "open the Wikipedia link", "go back" |
+| **Copy and paste** | "copy the first paragraph", then "paste it in the text editor" |
+| **Drawing** | "draw a house", in KolourPaint or another paint app |
+| **Files** | "create a folder Taxes in Documents", "move the report to Work" |
+| **Saving** | "save it as notes in Documents" |
+| **Settings** | "turn on dark mode", "volume 30", "bigger text", "turn on the screen reader" |
+| **Memory** | "remember that I sign my emails with Best, Ana", "what do you remember?", "forget all" |
+| **Routines** | "save this as a routine called mornings", "run mornings" |
+| **Layouts** | arrange the windows by hand, then "save this layout as work" |
+
+<details>
+<summary><b>More details</b></summary>
+
+- **Confirmations.** Pombagira asks before it sends, deletes, pays or closes something. Answer **yes** or **no** out loud.
+  If a request does not make sense, it asks *Did you mean…?*
+- **Copy and paste.** It reads the page with local OCR, selects the text with the mouse, presses Ctrl+C and checks the
+  clipboard. It pastes only when you ask. For text longer than the screen, zoom out (Ctrl+minus) or copy it in parts.
+- **Files** are changed only inside your home folder, and nothing is ever overwritten. Settings, file
+  and save requests use the system directly, without a picture of the screen.
+- **Screens** are counted from the left, the way you see them. It opens and places apps on every screen, but it sees and
+  clicks only on the one you shared.
+- **Memory** keeps only your own words, never text from the screen: at most 12 notes, plus 5 for each of 10 apps. Notes
+  never change which actions need your confirmation.
+- **Routines** keep your words, not clicks, so they still work when the screen looks different. One part can change each
+  time: "create a routine research: open the browser and search for whatever I say", then "run research with braille
+  displays". A routine that only opens and places apps uses no model and costs nothing.
+- **Dialogs.** When a dialog is open, what you say next applies to it: say the name of the button, or the value for
+  the empty field. It never presses Save or Send unless you say so.
+
+</details>
 
 | Key | What it does |
 |---|---|
-| Super+I | start listening with no window; again to stop. GNOME asks for the screen once per login, if "Remember This Selection" stays checked. The GNOME extension holds this key itself (see Security) |
-| Super+K | pause or resume listening |
-| Super+Enter | the same as saying yes |
-| Esc | stop everything at once |
-| touching the mouse or any key, on any monitor | it stops at once and sends nothing more |
+| **Super+I** | start listening with no window; again to stop |
+| **Super+K** | pause or resume listening |
+| **Super+Enter** | the same as saying yes |
+| **Esc** | stop everything at once |
+| **the mouse or any key** | stop Pombagira while it is controlling the mouse or keyboard |
 
-Other ways in: `scripts/pomba talk` (voice without the window), `scripts/pomba do "write a haiku in the text editor"` (typed, with AI) and
-`scripts/pomba "text on the left, browser on the right"` (typed, no AI). From a terminal GNOME asks first: press
-Super+Enter when the bar asks.
-Teach it a word: `scripts/pomba --teach editor zed`.
+From a terminal: `scripts/pomba talk` (voice, no window), `scripts/pomba do "write a haiku in the text editor"` (typed,
+with the planner), `scripts/pomba "text on the left, browser on the right"` (typed, no AI) and
+`scripts/pomba --teach editor zed` (teach it a word). GNOME asks first: press Super+Enter when the bar appears.
 
-## Security: only you start it
+## Architecture
 
-Pombagira can type, click and see the screen, so other programs must not be able to use it. Any program
-you run (an app, a script a package installed) can reach the same session bus, so Pombagira checks what
-they cannot fake from there:
+Pombagira uses three models: one for speech, one for planning and one for the mouse. Everything else is ordinary code.
+
+```mermaid
+flowchart LR
+    you(["You speak"]) --> ears
+
+    subgraph pc["Your computer"]
+        ears["<b>Ears</b><br/>Nemotron 3.5 ASR, 0.6B"]
+        fast{"Simple<br/>command?"}
+        gate["<b>Gate</b><br/>asks before risky steps"]
+        ext["GNOME extension<br/>windows, shortcuts, bar"]
+        a11y["Accessibility<br/>and OCR"]
+        mouse["<b>Mouse</b><br/>Dexter-1, 0.8B"]
+        desk[("Your desktop")]
+        ears --> fast
+        fast -- "yes: about 2 ms, no AI" --> ext
+        gate --> ext & a11y
+        a11y -. "when neither finds it" .-> mouse
+        ext & a11y & mouse --> desk
+    end
+
+    subgraph cloud["Cloud, or your own server"]
+        brain["<b>Planner</b><br/>GPT-6 Luna"]
+    end
+
+    fast -- "no" --> brain
+    brain -- "one command per line" --> gate
+    desk -. "results; a picture only on request" .-> brain
+```
+
+| Part | What runs it | Where |
+|---|---|---|
+| **Ears**: speech to text, while you talk | NVIDIA Nemotron 3.5 ASR, 0.6B | your computer |
+| **Fast path**: open, place, minimize, go back, layouts | plain code, no model | your computer |
+| **Planner**: turns a request into steps | GPT-6 Luna by default | cloud, or any OpenAI-compatible server |
+| **Eyes**: button names and text on the screen | accessibility (AT-SPI) and Tesseract OCR | your computer |
+| **Mouse**: finds and clicks items that have no label | [Dexter-1](https://github.com/Steelman-Labs/dexter), 0.8B | your computer, NVIDIA only |
+| **Desktop**: windows, shortcuts, the floating bar | a GNOME Shell extension, over D-Bus | your computer |
+| **Window**: play button, setup, costs, routines | GTK 4 and libadwaita | your computer |
+
+**Design principles**
+
+- **Act early.** Safe steps, like opening an app, start before the sentence ends. The planner writes one command per line,
+  and each line runs while the next is being written.
+- **Use the mouse model last.** To click, Pombagira first activates the button through accessibility, then looks for its
+  label on the screen, and only then uses the mouse model.
+- **Text before pictures.** The planner works from window titles, button names and results. It gets a picture only when it
+  asks to look, which keeps requests fast and cheap.
+- **Safety in code, not only in the prompt.** Every action passes one gate. Just before the mouse presses, Pombagira reads
+  what is under it: "Delete" asks first, even if the planner called it "the red button".
+- **Verify results.** Files are checked on disk, copied text in the clipboard, and drawings by the ink that appeared.
+  After a failed step, the planner must check the screen again before it can report success.
+- **Knowledge as data.** Languages, settings and tips about apps are JSON files in `data/`: adding one needs no code.
+
+The parts run as separate processes and talk over private sockets. The code is in `src/pombagira/`: `conductor.py` coordinates
+the parts, `agent.py` carries out one request, `brain.py` talks to the planner, `gate.py` decides which actions need confirmation.
+
+## Why these models
+
+**The goal is to run everything locally.** The speech and mouse models already do, but the planner still runs in the cloud.
+In December 2026 we ran the same live tests with the cloud planner and three local ones, on an RTX 3090:
+
+| Planner | Checks passed | What happened |
+|---|---|---|
+| **GPT-6 Luna** (cloud) | **32 of 33** | about 3 seconds per request |
+| Qwen3.5-9B | 18 of 33 | followed malicious instructions on a web page |
+| GUI-Owl-1.5-8B | 16 of 33 | trained to click on coordinates, not to plan |
+| Fara1.5-9B | 4 of 33 | could not leave its own command format |
+
+*Local models at 4-bit (Q4_K_M), with llama.cpp.*
+
+- **Local planners need too much memory.** Each one needs 6 to 7 GB of video memory, in addition to about 6 GB for speech
+  and mouse, and none was reliable enough. Larger models may plan better, but they need more memory than most graphics
+  cards have.
+- **GPT-6 Luna is inexpensive.** It costs $0.10 per million input tokens, so frequent use and testing stay affordable.
+- **You can replace it.** Any OpenAI-compatible server works, including one on your computer (see
+  [Settings](#settings)). A local planner that fits in memory is [phase 2 of the roadmap](CONTRIBUTING.md#phase-2-100-local).
+
+The other two models:
+
+- **Nemotron for speech:** it streams, so text arrives while you talk, it recognizes 32 languages, and your voice
+  never leaves the computer.
+- **Dexter for the mouse:** at 0.8B it is small enough to stay loaded next to speech, and it is
+  made for one task: finding the place on the screen that a short instruction describes.
+
+## Limitations
+
+- **It makes mistakes.** It can mishear speech, especially a "yes" or "no" said on its own. The planner can choose the
+  wrong step.
+- **Real web pages are harder than our test pages.** On a Google page that opens with an AI overview, "click the first link"
+  can open the wrong thing or nothing. Naming the link works better: "open the Wikipedia link".
+- **Browsers differ.** Most testing was with Chrome and Vivaldi. **Firefox gave trouble** in our first tests from a new
+  account, so use a Chromium-based browser for now. "The browser" is your system's default one.
+- **GNOME's sharing window appears each time you press play**, whether or not you tick *Remember This Selection*. Only
+  Super+I reuses the remembered choice, until you log out.
+- **GNOME on Wayland only.** KDE Plasma, Hyprland (Omarchy) and others do not work yet. Neither does the mouse model without
+  an NVIDIA card.
+- **It needs the internet** for anything beyond simple commands, unless you run your own planner.
+- **It works on one shared screen at a time**, though it opens and places apps on all of them.
+
+Found another one? [Open an issue](https://github.com/lorenzo-leuck/pombagira-computer-use/issues) with the sentence you
+said and what happened.
+
+## Privacy and cost
+
+**Sound never leaves your computer.** The planner's provider (OpenAI by default) gets:
+
+- your request as text;
+- window titles, and the button names of the focused window;
+- names of files that match a search, and the folder names at the top of your home folder;
+- your notes and the names of your routines;
+- a picture of the shared monitor, when it needs to look. Hide private windows on that monitor.
+
+Simple open, place and close commands send nothing. While it listens, speech nearby that is not a simple command can also
+be sent as text. "Pause after silence" in the window decides how long it keeps listening.
+
+Each request shows its tokens and dollars, and the **Costs** tab adds them up. Only numbers are kept, in
+`~/.config/pombagira/spending.db`. Prices come from `src/pombagira/catalog.py`.
+
+## Security
+
+Pombagira can type, click and see the screen, so other programs must not be able to use it. Every program you
+run can reach the same session bus, so Pombagira has these protections:
 
 - **One program in control.** The GNOME extension serves only the program that claimed it, and only grants a
   claim right after *you* press play in Pombagira's window or press Super+I (GNOME Shell sees the real click or
@@ -89,96 +274,40 @@ they cannot fake from there:
 - **Shortcuts only from GNOME Shell.** Esc, Super+K and Super+Enter (the "yes" to a risky step) count only
   when GNOME Shell itself sends them; look-alike signals from other programs are ignored.
 - **No keylogging.** The extension refuses to take plain keys; only shortcuts with Super, Ctrl or Alt, and Esc.
-- **Screen permission not left lying around.** GNOME keeps "Remember This Selection" in a store every program can list
+- **Protected screen permission.** GNOME keeps "Remember This Selection" in a store every program can list
   and reuse. Pombagira takes its entry out between uses and the extension holds it in memory until you log out.
 - **No pipes.** Its parts talk over sockets, which other programs cannot open through `/proc` to slip in fake words.
 
-What it cannot stop: a program running as you can change files in your home folder, Pombagira's own code
-included while it lives there. The threat model, what was fixed and what is left are in `security.md` of the
-project documentation.
-
-## The demo
-
-Press play and say these. The window lists them too, and can create the sample photo:
-
-1. Open text and the browser.
-2. Put the text on the left, and the browser on the right.
-3. Search for tomorrow's weather, actually, the weekend's.
-4. Write a short summary in the text file.
-5. Drag the beach photo into the Trip folder.
-
-## How it works
-
-    voice -> speech model (GPU) -> simple command? -> GNOME extension (about 2 ms to understand)
-                                -> anything else   -> planner -> keyboard, clicks, Dexter's mouse (GPU)
-
-* The planner writes one command per line, and each line runs while the next is being written.
-* It sees window titles and button names. A picture is sent only when it asks to look.
-* Safe steps (open, place) start before you finish the sentence. Risky ones always wait for your yes.
-* To click, it tries the button itself, then the place where its label is written (read locally), then the mouse model.
-* It can draw: `draw circle`, `line`, `rectangle` or a free path, with the real mouse.
-  It finds the canvas itself, uses a pencil or brush, and measures whether ink really appeared along the path.
-* In code, not just in the prompt: no long text before looking at the screen, no claim of success after a failed
-  step, a drag or a drawing without looking again, and a "no" ends the request.
-* Just before the mouse presses, it reads what is under it. "Delete" asks first, even when the planner called it
-  "the red button". The words it watches for are in `data/languages/` (English, Portuguese and Spanish so far): a new
-language is a new file, no code. Pictures without words can still slip through.
-* It is made to stay on: it recovers from a locked screen, a crashed model, a lost connection and a step that hangs.
-
-## What leaves your computer
-
-Sound never does. The planner's provider (OpenAI by default) gets: your request as text, window titles, button names in
-the focused window, names of files that match a search, the folder names at the top of your home folder, your notes
-and the names of your routines, and a picture of the shared monitor when it needs to look.
-Hide private windows on that monitor. Simple open, place and close commands send nothing.
-While it listens, speech nearby that is not a simple command can also be sent as text. "Pause after silence" in the
-window decides how long it keeps listening.
-
-## What it costs
-
-Each request shows its tokens and dollars, and the **Costs** tab adds them up: this session, today, this month, total.
-Only numbers are kept, in `~/.config/pombagira/spending.db`. Prices come from `src/pombagira/catalog.py`.
+These protections have limits. A program running under your account can change files in your home folder, including
+Pombagira's code if it is installed there. Pombagira recognizes risky buttons by their words in English, Portuguese and
+Spanish, so it may not ask before clicking a button that shows only an icon. To report a problem, see [SECURITY.md](SECURITY.md).
 
 ## Settings
 
 The window saves to `~/.config/pombagira/config.json`, and keys to `keys.env` beside it (readable only by you).
-Choose "Another server" for any OpenAI-compatible one, or write it by hand:
+For another planner choose "Another server" in the window, or write it by hand:
 
     {"brain": {"api": "chat", "base_url": "http://localhost:11434/v1", "model": "qwen3-vl", "key_env": null, "tier": null, "effort": null}}
 
-The file also takes `talk_key`, `language` ("auto", "pt-BR"...), `pause_ms`, `idle_seconds`, `mouse_model`. See `src/pombagira/config.py`.
+The file also takes `talk_key`, `language` ("auto", "pt-BR"...), `pause_ms`, `idle_seconds` and `mouse_model`: see
+`src/pombagira/config.py`. Your notes are in `memory.json` and your routines in `routines.json`, in the same folder.
 
-## Tests
+## Contributing
 
-    .venvs/app/bin/python -m pytest
-    DEMO_APPS=1 tests/headless.sh .venvs/app/bin/python tests/app.py          # the window, icon to close
-    POMBA_MODELS=$(mktemp -d) tests/headless.sh .venvs/app/bin/python tests/newcomer.py   # downloads
-    tests/headless.sh .venvs/app/bin/python tests/outdated.py
-    DEMO_APPS=1 tests/headless.sh .venvs/app/bin/python tests/share.py
-    DEMO_APPS=1 tests/headless.sh .venvs/app/bin/python tests/hours.py        # locks, crashes, drawing
-    DEMO_APPS=1 tests/headless.sh .venvs/app/bin/python tests/real_paint.py   # draws in KolourPaint (needs its snap)
-    DEMO_APPS=1 MINUTES=20 tests/headless.sh .venvs/app/bin/python tests/soak.py
-    DEMO_APPS=1 tests/headless.sh .venvs/app/bin/python tests/demo.py --voice [--pt]
-    DEMO_APPS=1 tests/headless.sh .venvs/app/bin/python tests/controls.py
-    DEMO_APPS=1 tests/headless.sh .venvs/app/bin/python tests/desktop.py
-    POMBA_EVIL=1 DEMO_APPS=1 tests/headless.sh .venvs/app/bin/python tests/injection.py
-    DEMO_APPS=1 tests/headless.sh .venvs/app/bin/python tests/copy_paste.py [--pt]
-    DEMO_APPS=1 tests/headless.sh .venvs/app/bin/python tests/shortcut.py
-    POMBA_TEST_SESSION=0 tests/headless.sh .venvs/app/bin/python tests/security.py   # the real rules: strangers refused
-    DEMO_APPS=1 tests/headless.sh .venvs/app/bin/python tests/general.py      # tasks outside the demo
-    DEMO_APPS=1 tests/headless.sh .venvs/app/bin/python tests/memory.py       # notes kept, used, read back, forgotten
-    DEMO_APPS=1 tests/headless.sh .venvs/app/bin/python tests/routines.py     # routines saved, run and deleted
-    tests/compare_planners.sh results.txt luna '{}' NAME '{"api": "chat", ...}'   # another planner, same tests
+Contributions are welcome, from bug reports to new features. The work follows three priorities, in this order:
 
-`tests/general.py` holds tasks nobody tuned Pombagira for: files, settings, saving, the terminal.
-Keep its sentences out of the planner's prompt and examples, or it stops measuring anything.
+1. **A better experience on Ubuntu with GNOME.** Fix problems and make the whole system faster and more reliable, both in
+   how the code coordinates the models and in how Pombagira works with GNOME.
+2. **Other Linux desktops.** Once it is reliable on GNOME, and as people ask for it, extend support to other distributions
+   and desktops, such as Fedora, Omarchy and KDE Plasma.
+3. **100% local.** Make Pombagira need fewer resources, with smaller or combined AI models, until it runs entirely on the
+   user's computer and no data leaves it.
 
-They run in a hidden GNOME session with its own home folder, sound and a pretend internet. There the extension
-lets any program in (`POMBA_TEST_SESSION=1`, honoured only by a `--headless` GNOME Shell), so tests can watch the
-desktop; `tests/security.py` turns that off.
-The mouse is [Dexter](https://github.com/Steelman-Labs/dexter) (Apache-2.0), speech is NVIDIA Nemotron ASR.
+Improvements for languages other than English and Portuguese are also welcome at any stage.
 
-## Contributing and licence
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the full roadmap, how to run the tests and how to submit a change.
 
-Ideas, bug reports and pull requests are welcome: start with [CONTRIBUTING.md](CONTRIBUTING.md). Pombagira is released
-under the [MIT License](LICENSE). Dexter keeps its own licence and is downloaded by `scripts/setup.sh`, not shipped here.
+## Licence
+
+Pombagira is released under the [MIT License](LICENSE). [Dexter](https://github.com/Steelman-Labs/dexter) (Apache-2.0) and
+NVIDIA's Nemotron speech model keep their own licences: they are downloaded at setup, not shipped here.

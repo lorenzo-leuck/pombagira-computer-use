@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Installs the desktop bridge for this user. No sudo. Log out and back in once afterwards.
+# Turns on the desktop bridge for this user. No sudo.
+# GNOME looks for extensions only when a session starts. The .deb puts ours in the system, so an account that logs in
+# after that needs no log out. Without it this copies the extension to the user's folder: log out and back in once.
 #   scripts/install-extension.sh            install or update
 #   scripts/install-extension.sh --remove   uninstall
 set -euo pipefail
@@ -58,12 +60,30 @@ if [ -n "$shell" ] && ! grep -q "\"$shell\"" "$ROOT/gnome-extension/$UUID/metada
   echo "Warning: this is GNOME $shell, and the extension is made for $(grep -o '"shell-version": \[[^]]*\]' \
     "$ROOT/gnome-extension/$UUID/metadata.json" | grep -oE '[0-9]+' | paste -sd, -). GNOME will not load it." >&2
 fi
-mkdir -p "$DEST"
-cp "$ROOT/gnome-extension/$UUID/"{extension.js,metadata.json,stylesheet.css} "$DEST/"
+version() { grep -o '"version": *[0-9]*' "$1/metadata.json" 2>/dev/null | grep -o '[0-9]*$' || echo 0; }
+SYSTEM=""
+IFS=: read -ra folders <<<"${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+for folder in "${folders[@]}"; do
+  if [ -f "$folder/gnome-shell/extensions/$UUID/extension.js" ]; then
+    SYSTEM="$folder/gnome-shell/extensions/$UUID"
+    break
+  fi
+done
+if [ -n "$SYSTEM" ] && [ "$(version "$SYSTEM")" -ge "$(version "$ROOT/gnome-extension/$UUID")" ]; then
+  # GNOME prefers the user's copy. An older one would hide the package's updates; one of the same version stays,
+  # because GNOME may be using it right now.
+  if [ "$(version "$DEST")" -lt "$(version "$SYSTEM")" ]; then
+    rm -rf "$DEST"
+    DEST="$SYSTEM"
+  fi
+else
+  mkdir -p "$DEST"
+  cp "$ROOT/gnome-extension/$UUID/"{extension.js,metadata.json,stylesheet.css} "$DEST/"
+fi
 set_enabled on
 drop_old_shortcut
 "$ROOT/scripts/install-app.sh" >/dev/null   # Super+I starts the app's "play" action
 echo "Installed in $DEST"
 echo "Super+I now belongs to the extension: it starts and stops Pombagira."
-echo "Now save your work, log out and log back in. Then try:"
+echo "If GNOME has not seen the extension yet, save your work, log out and log back in. Then try:"
 echo "  $ROOT/scripts/pomba talk"

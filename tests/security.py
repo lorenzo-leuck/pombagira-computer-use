@@ -6,9 +6,12 @@ not the open door the other hidden-session tests use:
 A "stranger" is any other program on the session bus: a script a package installed, an app.
 """
 import json
+import os
+import signal
 import subprocess
 import threading
 import time
+from pathlib import Path
 
 from jeepney import DBusAddress, new_method_call, new_signal
 from jeepney.io.blocking import open_dbus_connection
@@ -17,7 +20,7 @@ from app_tools import check, config, done, wait
 from robot import Robot
 from stage import ROOT
 
-from pombagira.bridge import Bridge, BridgeError, NotAllowed
+from pombagira.bridge import VERSION, Bridge, BridgeError, NotAllowed
 
 BRIDGE = DBusAddress("/local/pombagira/Bridge", "local.pombagira.Bridge", "local.pombagira.Bridge")
 OWN = config.APP_ID + ".desktop"
@@ -55,13 +58,34 @@ def log():
     return path.read_text() if path.exists() else ""
 
 
+def ours(*names):
+    """The windows or engines of this hidden session, never those of the real desktop or of another test."""
+    session, found = f"XDG_RUNTIME_DIR={os.environ['XDG_RUNTIME_DIR']}".encode(), []
+    for pid in filter(str.isdigit, os.listdir("/proc")):
+        try:
+            words = Path(f"/proc/{pid}/cmdline").read_bytes()
+            if any(n.encode() in words for n in names) and session in Path(f"/proc/{pid}/environ").read_bytes().split(b"\0"):
+                found.append(int(pid))
+        except OSError:
+            pass
+    return found
+
+
+def end_ours():
+    for pid in ours("pombagira.window", "pombagira.engine"):
+        try:
+            os.kill(pid, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
+
+
 def dialog():
     return subprocess.run(["/usr/bin/python3", str(ROOT / "tests/press.py"), "dialog"]).returncode == 0
 
 
 # ---- a stranger, with nobody in control
 
-check("anyone may ask the version", call("Version") == ("method_return", (3,)))
+check("anyone may ask the version", call("Version") == ("method_return", (VERSION,)))
 for method, signature, body in [("Context", None, ()), ("Keys", "as", (["a"],)),
                                 ("Pill", "sssd", ("ask", "Say yes to continue", "", 0.0)),
                                 ("Open", "sb", ("org.gnome.Calculator.desktop", False)), ("Take", None, ())]:
@@ -105,7 +129,7 @@ mine.close()
 (config.HOME / "config.json").write_text('{"mouse_model": false}\n')      # faster starts; not what is tested
 subprocess.run([str(ROOT / "scripts/install-app.sh")], check=True, stdout=subprocess.DEVNULL)
 time.sleep(1)
-running = lambda: subprocess.run(["pgrep", "-f", "pombagira.engine"], capture_output=True).returncode == 0
+running = lambda: bool(ours("pombagira.engine"))
 
 robot.key("super+i")       # held by the extension, which starts the app's "play" action itself
 check("Super+I starts Pombagira, which may control the desktop", wait(dialog, 40))
@@ -113,7 +137,7 @@ check("with no question", "not-allowed" not in log())
 print("LOG1", log()[-1500:], flush=True)
 robot.key("esc")
 time.sleep(1)
-subprocess.run(["pkill", "-f", "pombagira[.]window|pombagira[.]engine"])
+end_ours()
 check("(stopped)", wait(lambda: not running(), 20))
 
 subprocess.Popen([str(ROOT / "scripts/pomba")], stderr=subprocess.DEVNULL)
@@ -140,5 +164,5 @@ robot.key("esc")
 check("a stranger pressing play for the person is refused", wait(lambda: "not-allowed" in log()[size:], 30))
 check("and it never reached the screen", not dialog())
 print("LOG3", log()[size:][-1500:], flush=True)
-subprocess.run(["pkill", "-f", "pombagira[.]window|pombagira[.]engine"])
+end_ours()
 done()

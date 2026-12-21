@@ -23,8 +23,11 @@ trap 'rm -rf "$STAGE"' EXIT
   echo "Note: uncommitted changes are not in the package (it packs the last commit)." >&2
 
 mkdir -p "$STAGE/opt/pombagira" "$STAGE/usr/bin" "$STAGE/usr/share/applications" "$STAGE/DEBIAN"
-git archive --format=tar HEAD src scripts data gnome-extension assets LICENSE README.md | tar -x -C "$STAGE/opt/pombagira"
+git archive --format=tar "${REF:-HEAD}" src scripts data gnome-extension assets LICENSE README.md | tar -x -C "$STAGE/opt/pombagira"
 ln -s /opt/pombagira/scripts/pomba "$STAGE/usr/bin/pomba"
+# In the system, so GNOME knows it from each login on and turning it on needs no log out (scripts/install-extension.sh).
+mkdir -p "$STAGE/usr/share/gnome-shell/extensions"
+cp -r "$STAGE/opt/pombagira/gnome-extension/bridge@pombagira.local" "$STAGE/usr/share/gnome-shell/extensions/"
 
 for icon in data/icons/hicolor/*/apps/"$ID.png"; do
   install -D -m 644 "$icon" "$STAGE/usr/share/$(dirname "${icon#data/}")/$ID.png"
