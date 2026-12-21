@@ -61,10 +61,13 @@ An NVIDIA card is recommended, but not required:
 
     scripts/install-app.sh
 
-**As a package**, for every user of the computer:
+**As a package**, for every user of the computer. Download it from the
+[latest release](https://github.com/lorenzo-leuck/pombagira-computer-use/releases/latest) and install it:
 
-    scripts/build-deb.sh
-    sudo apt install ./dist/pombagira_0.1.0_amd64.deb
+    wget https://github.com/lorenzo-leuck/pombagira-computer-use/releases/latest/download/pombagira_0.1.0_amd64.deb
+    sudo apt install ./pombagira_0.1.0_amd64.deb
+
+To build the package yourself from a clone, run `scripts/build-deb.sh` and install `dist/pombagira_0.1.0_amd64.deb`.
 
 The package itself is small. On first use, the app downloads the rest into `~/.local/share/pombagira` for each user: with
 an NVIDIA card, about 8 GB of packages and 7 GB of models, which take about 21 GB of disk space.
