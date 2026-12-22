@@ -15,6 +15,7 @@ A phrase matches its words in order.
 | `paste` | words that ask to paste, so "copy the title" only copies |
 | `into`, `articles`, `paste_places` | "into the editor": a place to put something also asks to paste |
 | `remember`, `forget`, `memory` | asking Pombagira to keep a note, drop it, or say what it keeps |
+| `refers` | it, there, the other one: a request with one of these depends on what came before, so its steps are not kept for next time |
 | `others` | he, she, they: a request that starts with one tells what someone did, so it was probably misheard |
 | `routine` | asking to save or delete a routine |
 | `run`, `keep`, `this`, `called`, `with` | "run the routine X with Y" and "save this as a routine called X", understood with no model |

@@ -16,8 +16,10 @@ from gi.repository import Atspi  # noqa: E402
 USEFUL = {"push button", "button", "toggle button", "check box", "radio button", "entry", "text", "link", "menu item",
           "page tab", "combo box", "switch", "list item", "tree item", "table cell", "icon", "slider", "spin button",
           "password text", "menu", "check menu item", "radio menu item", "document web", "terminal"}
-MAX_ITEMS, MAX_SECONDS, MAX_DEPTH = 70, 0.6, 30
+MAX_ITEMS, MAX_SECONDS, MAX_DEPTH = 150, 0.6, 40
+PAGE = {"document web", "document frame"}
 found = {}
+asked = {}       # process id -> when its browser was last asked to show its pages
 
 
 def app_for(pid):
@@ -26,6 +28,27 @@ def app_for(pid):
         app = desktop.get_child_at_index(i)
         if app and app.get_process_id() == pid and app.get_child_count():
             return app
+
+
+def wake(app, window):
+    """Browsers and Electron apps show an empty window until someone asks for its attributes, as a screen reader does.
+    Then they build the tree by themselves, also for pages opened later. Takes a moment, once per browser."""
+    if app.get_toolkit_name() != "Chromium":
+        return
+    now, pid = time.monotonic(), app.get_process_id()
+    window.get_attributes()
+    if now - asked.get(pid, -60) < 5 or has_page(window):
+        return
+    asked[pid] = now
+    while time.monotonic() < now + 1.2 and not has_page(window):
+        time.sleep(0.05)
+    time.sleep(0.1)       # the rest of the page comes right behind
+
+
+def has_page(window):
+    """True when a page with something in it is on the screen."""
+    pages = (node for node, _ in walk(window, MAX_DEPTH, time.monotonic() + 0.2) if node.get_role_name() in PAGE)
+    return any(sum(1 for _ in zip(range(4), walk(page, 6, time.monotonic() + 0.1))) == 4 for page in pages)
 
 
 def controls(pid, title):
@@ -43,18 +66,26 @@ def scan(pid, title):
     windows = [w for i in range(app.get_child_count()) if (w := app.get_child_at_index(i))]
     active = [w for w in windows if w.get_state_set().contains(Atspi.StateType.ACTIVE)]
     named = [w for w in windows if (w.get_name() or "") == title]
+    for window in active or named:
+        try:
+            wake(app, window)
+        except Exception:
+            continue
     items, end = [], time.monotonic() + MAX_SECONDS
-    stack = [(w, 0) for w in reversed(active or named or windows)]
+    stack = [(w, 0, False) for w in reversed(active or named or windows)]
     while stack and len(items) < MAX_ITEMS and time.monotonic() < end:
-        node, depth = stack.pop()
+        node, depth, page = stack.pop()
         try:
             states = node.get_state_set()
             if depth and not states.contains(Atspi.StateType.SHOWING):
                 continue
             role, name = node.get_role_name(), (node.get_name() or "").strip()
             focused = states.contains(Atspi.StateType.FOCUSED)
+            page = page or role in PAGE
             if role in USEFUL and (name or focused or role in ("entry", "text")):
                 item = {"n": len(items) + 1, "role": role, "name": name[:80]}
+                if page:
+                    item["page"] = True       # the page chose this name, so it proves nothing
                 if focused:
                     item["focused"] = True
                 if states.contains(Atspi.StateType.CHECKED):
@@ -65,7 +96,7 @@ def scan(pid, title):
                 items.append(item)
             if depth < MAX_DEPTH:
                 count = min(node.get_child_count(), 120)
-                stack.extend((k, depth + 1) for i in range(count - 1, -1, -1) if (k := node.get_child_at_index(i)))
+                stack.extend((k, depth + 1, page) for i in range(count - 1, -1, -1) if (k := node.get_child_at_index(i)))
         except Exception:
             continue
     return items, nodes
@@ -102,9 +133,11 @@ def find_dialog(pid):
             continue
         if window.get_role_name() in DIALOG_ROLES:
             return window
+        browser = app.get_toolkit_name() == "Chromium"
         # Short: this runs before every request, and web pages are huge.
-        for node, depth in walk(window, 8, time.monotonic() + 0.15, SKIP | {"document web", "document frame"}):
-            if depth and node.get_role_name() in DIALOG_ROLES:
+        for node, depth in walk(window, 8, time.monotonic() + 0.15, SKIP | PAGE):
+            # A bar at the top of a browser ("Restore pages?") calls itself an alert, but it does not wait.
+            if depth and node.get_role_name() in (DIALOG_ROLES - {"alert"} if browser else DIALOG_ROLES):
                 return node
     return None
 
@@ -140,7 +173,7 @@ def dialog(pid):
     for node, _depth in walk(window, 30, time.monotonic() + 0.8, SKIP):
         role, name = node.get_role_name(), " ".join((node.get_name() or "").split())
         states = node.get_state_set()
-        if role == "label":
+        if role in ("label", "static"):
             words = " ".join((name or text_of(node)).split())
             if words.endswith(":"):
                 label = words.rstrip(":")
@@ -183,10 +216,32 @@ def press(n):
     raise RuntimeError("this control cannot be pressed directly")
 
 
-def at(pid, title, x, y):
-    """Name of the smallest control at a point of the window, or ''."""
-    best, smallest = "", float("inf")
+def shadow(node, width, height):
+    """How far the visible window starts inside the one Chromium measures from: its shadow counts there."""
+    while (parent := node.get_parent()) is not None and node.get_role_name() != "frame":
+        node = parent
+    if node.get_role_name() != "frame" or node.get_application().get_toolkit_name() != "Chromium":
+        return 0, 0
+    box = node.get_component_iface().get_extents(Atspi.CoordType.WINDOW)
+    return max(0, (box.width - width) // 2), max(0, (box.height - height) // 2)
+
+
+def middle(n, width, height):
+    """The middle of a control, from the corner of its window of that size."""
+    box = found[n].get_component_iface().get_extents(Atspi.CoordType.WINDOW)
+    if box.width < 2 or box.height < 2:
+        raise RuntimeError("this control has no place on the screen")
+    left, top = shadow(found[n], width, height)
+    return box.x + box.width // 2 - left, box.y + box.height // 2 - top
+
+
+def at(pid, title, x, y, width, height):
+    """(name, whether a page chose it) of the smallest control at a point of the window. No name when there is none."""
+    best, smallest = ("", False), float("inf")
     items, nodes = scan(pid, title)
+    if nodes:
+        left, top = shadow(next(iter(nodes.values())), width, height)
+        x, y = x + left, y + top
     for item in items:
         try:
             box = nodes[item["n"]].get_component_iface().get_extents(Atspi.CoordType.WINDOW)
@@ -194,7 +249,7 @@ def at(pid, title, x, y):
             continue
         size = box.width * box.height
         if item["name"] and 0 < size < smallest and box.x <= x < box.x + box.width and box.y <= y < box.y + box.height:
-            best, smallest = item["name"], size
+            best, smallest = (item["name"], item.get("page", False)), size
     return best
 
 
@@ -214,7 +269,7 @@ Atspi.set_timeout(400, 2000)
 for line in sys.stdin:
     try:
         ask = json.loads(line)
-        do = {"controls": controls, "press": press, "read": read, "at": at, "dialog": dialog}[ask.pop("do")]
+        do = {"controls": controls, "press": press, "read": read, "at": at, "middle": middle, "dialog": dialog}[ask.pop("do")]
         answer = {"ok": True, "result": do(**ask)}
     except Exception as e:
         answer = {"ok": False, "error": str(e) or type(e).__name__}

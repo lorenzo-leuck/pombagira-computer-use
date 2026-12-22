@@ -44,6 +44,7 @@ MODEL = "nvidia/nemotron-3.5-asr-streaming-0.6b"
 RATE = 16000
 BLOCK = 640                  # 40 ms
 PREROLL = RATE * 6 // 10     # kept from just before the voice starts
+AHEAD = 0.4                    # seconds before the end of a sentence when "pause" tells that it may be over
 LEAD = RATE * 4 // 10        # silence put before every sentence
 HARD_PAUSE = 1.8             # no new words for this long always ends the sentence
 MAX_SENTENCE = 60            # seconds
@@ -196,7 +197,7 @@ class Ears:
 
         while not ended:
             word, answer = Word() if self.question else None, []
-            state = {"text": "", "at": 0.0, "now": 0.0, "peak": 0.0, "quiet": 0.0}
+            state = {"text": "", "told": "", "at": 0.0, "now": 0.0, "peak": 0.0, "quiet": 0.0}
 
             def until_pause():
                 nonlocal ended, shown, before, word
@@ -227,6 +228,9 @@ class Ears:
                     recent = recent[-PREROLL // BLOCK:]
                     yield block
                     since_word = state["now"] - state["at"]
+                    if state["text"] and state["text"] != state["told"] and state["quiet"] >= max(0.3, self.pause - AHEAD):
+                        state["told"] = state["text"]      # probably the whole sentence: planning can start
+                        emit("pause", text=state["text"])
                     if state["text"] and ((state["quiet"] >= self.pause and since_word >= self.pause / 2)
                                           or since_word >= HARD_PAUSE or state["now"] > MAX_SENTENCE):
                         before = []

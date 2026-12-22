@@ -42,10 +42,10 @@ languages are encouraged at any step, for example:
 Development happens on Ubuntu with GNOME, so this is the first platform to get right. The work has two parts.
 
 **Coordination between the models and the code.** A request goes through three models (speech recognition, the planner
-and mouse control) and the code that connects them. Today this chain is slow in places, and it does not handle a change
-of mind well: if the user says something new while a request is still being planned, Pombagira can keep working on the
-first request and confuse the two. Contributions could shorten the path from speech to action, run steps in parallel
-where possible, and let a new request cancel or replace the current one cleanly.
+and mouse control) and the code that connects them. Today this chain is slow in places.
+Pombagira already accepts a change of mind while it works, and repeats simple requests without the planner (`add()` in
+`agent.py` and `learned.py`). Contributions could shorten the path from speech to action, run steps in parallel where
+possible, interrupt a step that has already started, and learn more kinds of requests safely.
 
 **Compatibility with Ubuntu and GNOME.** Pombagira works with GNOME Shell, its screen sharing and remote desktop services,
 and the apps installed on the system. Each of these has its own behaviour and changes between versions, and there are
@@ -209,6 +209,7 @@ your change and list them in the pull request:
 | `general` | tasks that Pombagira was not tuned for: files, settings, saving, the terminal |
 | `copy_paste` | copying from a page into the editor. `--pt` for Portuguese |
 | `save_dialog`, `confirm` | save windows, confirmation questions and "Did you mean…?" |
+| `meanwhile` | speaking again while a request runs, and repeating a request without the planner |
 | `memory`, `routines` | saving, using, reading back and deleting notes and routines |
 | `app`, `share`, `shortcut` | the app window, GNOME's sharing window and the Super+I shortcut |
 | `controls`, `desktop` | the talk key, yes and no answers, stopping, the clipboard, a second monitor |
