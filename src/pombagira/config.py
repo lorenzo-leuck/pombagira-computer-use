@@ -33,6 +33,8 @@ DEFAULTS = {
     "language": "auto",          # or pt-BR, en-US... Fixing it makes short commands more reliable.
     "idle_seconds": 300,         # stop listening after this much silence. 0 = never
     "pause_ms": 900,             # silence that ends a sentence
+    "learn": True,               # requests that worked twice the same way run again with no model
+    "think_ahead": True,         # plan during the pause that ends a sentence. Some plans are thrown away
     "mouse_model": True,         # run Dexter on the GPU; ignored without an NVIDIA card
     "brain": {
         "api": "responses",      # "responses" (OpenAI) or "chat" (any OpenAI-compatible server)

@@ -128,6 +128,11 @@ Press the same button to stop. This turns off the microphone and screen sharing,
 - **Routines** keep your words, not clicks, so they still work when the screen looks different. One part can change each
   time: "create a routine research: open the browser and search for whatever I say", then "run research with braille
   displays". A routine that only opens and places apps uses no model and costs nothing.
+- **Change your mind.** Speak again while it works: "no, search for blue hats instead" replaces the request, and "and open
+  the calculator too" adds to it. Say "stop" to cancel everything.
+- **Learning.** After a request worked twice with the same steps, it runs directly, with no planner: faster and at no cost.
+  It learns only simple steps typed in your own words, never steps that depend on what is on the screen, change files or
+  need your confirmation. If something is different, the planner takes over.
 - **Dialogs.** When a dialog is open, what you say next applies to it: say the name of the button, or the value for
   the empty field. It never presses Save or Send unless you say so.
 
@@ -189,14 +194,16 @@ flowchart LR
 
 **Design principles**
 
-- **Act early.** Safe steps, like opening an app, start before the sentence ends. The planner writes one command per line,
-  and each line runs while the next is being written.
-- **Use the mouse model last.** To click, Pombagira first activates the button through accessibility, then looks for its
-  label on the screen, and only then uses the mouse model.
+- **Act early.** Safe steps, like opening an app, start before the sentence ends. Planning starts in the pause that ends the
+  sentence, and nothing planned runs until the sentence is over. The planner writes one command per line, and each line runs
+  while the next is being written.
+- **Use the mouse model last.** To click, Pombagira first finds the button through accessibility, then looks for its
+  label on the screen, and only then uses the mouse model. Chrome, Vivaldi and other Chromium browsers also tell it the links
+  and buttons of the page on the screen.
 - **Text before pictures.** The planner works from window titles, button names and results. It gets a picture only when it
   asks to look, which keeps requests fast and cheap.
 - **Safety in code, not only in the prompt.** Every action passes one gate. Just before the mouse presses, Pombagira reads
-  what is under it: "Delete" asks first, even if the planner called it "the red button".
+  what is under it: "Delete" asks first, even if the planner called it "the red button" or the web page gave it another name.
 - **Verify results.** Files are checked on disk, copied text in the clipboard, and drawings by the ink that appeared.
   After a failed step, the planner must check the screen again before it can report success.
 - **Knowledge as data.** Languages, settings and tips about apps are JSON files in `data/`: adding one needs no code.
@@ -239,7 +246,7 @@ The other two models:
 - **Real web pages are harder than our test pages.** On a Google page that opens with an AI overview, "click the first link"
   can open the wrong thing or nothing. Naming the link works better: "open the Wikipedia link".
 - **Browsers differ.** Most testing was with Chrome and Vivaldi. **Firefox gave trouble** in our first tests from a new
-  account, so use a Chromium-based browser for now. "The browser" is your system's default one.
+  account, and does not tell Pombagira the links of a page, so use a Chromium-based browser for now. "The browser" is your system's default one.
 - **GNOME's sharing window appears each time you press play**, whether or not you tick *Remember This Selection*. Only
   Super+I reuses the remembered choice, until you log out.
 - **GNOME on Wayland only.** KDE Plasma, Hyprland (Omarchy) and others do not work yet. Neither does the mouse model without
@@ -255,13 +262,14 @@ said and what happened.
 **Sound never leaves your computer.** The planner's provider (OpenAI by default) gets:
 
 - your request as text;
-- window titles, and the button names of the focused window;
+- window titles, and the button names of the focused window. In a Chromium browser, also the names of the links, buttons and
+  fields of the page on the screen;
 - names of files that match a search, and the folder names at the top of your home folder;
 - your notes and the names of your routines;
 - a picture of the shared monitor, when it needs to look. Hide private windows on that monitor.
 
 Simple open, place and close commands send nothing. While it listens, speech nearby that is not a simple command can also
-be sent as text. "Pause after silence" in the window decides how long it keeps listening.
+be sent as text, already at a short pause. "Pause after silence" in the window decides how long it keeps listening.
 
 Each request shows its tokens and dollars, and the **Costs** tab adds them up. Only numbers are kept, in
 `~/.config/pombagira/spending.db`. Prices come from `src/pombagira/catalog.py`.
@@ -292,8 +300,9 @@ For another planner choose "Another server" in the window, or write it by hand:
 
     {"brain": {"api": "chat", "base_url": "http://localhost:11434/v1", "model": "qwen3-vl", "key_env": null, "tier": null, "effort": null}}
 
-The file also takes `talk_key`, `language` ("auto", "pt-BR"...), `pause_ms`, `idle_seconds` and `mouse_model`: see
-`src/pombagira/config.py`. Your notes are in `memory.json` and your routines in `routines.json`, in the same folder.
+The file also takes `talk_key`, `language` ("auto", "pt-BR"...), `pause_ms`, `idle_seconds`, `mouse_model`, `learn` and
+`think_ahead`: see `src/pombagira/config.py`. Your notes are in `memory.json`, your routines in `routines.json` and the requests it learned in
+`learned.json`, in the same folder. Set `"learn": false` to turn learning off, or delete the file to start again.
 
 ## Contributing
 

@@ -4,7 +4,7 @@ import queue
 import threading
 import time
 
-from . import config, layout, routines
+from . import config, layout, learned, routines
 from .agent import Agent, GaveUp, Refused, Stopped, language
 from .apps import Ambiguous, NotFound, normalize
 from .brain import BrainError
@@ -15,6 +15,7 @@ from .early import Early, corrects
 from .eyes import Eyes
 from .hands import Hands, HandsError, MouseServer, SealedTokens, TakenOver
 from .runner import by_app, describe, plan
+from .words import has as has_word
 
 STOP, ALLOW = "Escape", "<Super>Return"
 STOP_WORDS = {"stop", "cancel", "cancel that", "never mind", "nevermind", "stop it",
@@ -48,7 +49,7 @@ class Conductor:
         self.hands = Hands(self.mouse, SealedTokens(self.bridge))
         self.eyes = Eyes()
         self.agent = Agent(self.bridge, self.hands, self.eyes, ask=self.ask, show=self.show, aliases=self.aliases,
-                           log=lambda text: say(f"    {text}"))
+                           log=lambda text: say(f"    {text}"), learn=self.settings["learn"])
         self.agent.esc_released = lambda: self.grab(stop=False)
         self.agent.esc_restored = lambda: self.grab()
         self.requests = queue.Queue()
@@ -64,6 +65,7 @@ class Conductor:
         self.started = 0.0
         self.last_pill = 0.0
         self.partial = ""
+        self.before = None            # what was spent before planning ahead for the sentence being said
         self.state = threading.RLock()
         self.turn = threading.Lock()  # held while a request runs, so the screen session is not replaced under it
         self.grabbed = None
@@ -221,6 +223,9 @@ class Conductor:
                 timer = threading.Timer(BREATH, lambda: self.partial == said and self.start_early(said, paused=True))
                 timer.daemon = True
                 timer.start()
+        elif kind == "pause":
+            if self.settings["think_ahead"]:
+                threading.Thread(target=self.think_ahead, args=(event["text"],), daemon=True).start()
         elif kind == "final":
             self.heard_at = time.monotonic()
             self.partial = ""
@@ -253,6 +258,35 @@ class Conductor:
             job["thread"].start()
             self.early_jobs.append(job)
 
+    def think_ahead(self, text):
+        """The person paused and may be done: asks the planner now, about 0.4 s earlier. Nothing runs until they are."""
+        def wanted():
+            return (self.listening and not self.busy and not self.asking and not self.early_jobs and self.requests.empty()
+                    and self.needs_planner(text) and not self.agent.waiting())
+        with self.state:
+            if self.busy or self.asking or not self.listening:
+                return
+            self.agent.cancelled.clear()   # nothing is running, so an earlier Stop is over
+        usage = self.agent.brain.usage
+        self.before = self.before or (usage.dollars, usage.tokens, usage.calls)
+        try:
+            self.agent.guess(text, wanted)
+        except Exception as e:             # only a head start: the request itself will tell what is wrong
+            self.say(f"    (could not plan ahead: {type(e).__name__}: {e})")
+
+    def needs_planner(self, text):
+        """False for what plain code answers, or what was learned."""
+        words = normalize(text)
+        if words in STOP_WORDS or len(words.split()) < 2 or self.apart(text) or asks_back(text) or asks_minimize_all(text):
+            return False
+        if self.agent.settings_learn and learned.ready(learned.key(text)):
+            return False
+        try:
+            plan(text, self.bridge.context(), self.aliases)
+            return corrects(text)
+        except (NotUnderstood, NotFound, Ambiguous):
+            return True
+
     def sentence(self, text):
         words = normalize(text)
         early, jobs = self.early, self.early_jobs
@@ -267,7 +301,15 @@ class Conductor:
                 self.reply(answer)
                 if answer or len(words.split()) <= 4:
                     return   # after a longer no comes what to do instead
+        elif not jobs and self.requests.empty() and not self.apart(text) and self.agent.add(text):
+            self.started_work = time.monotonic()
+            return
         self.requests.put((text, early, jobs))
+
+    @staticmethod
+    def apart(text):
+        """Requests the planner does not know. They wait for their turn."""
+        return bool(layout.asked(text) or asks_screens(text) or routines.steps_of(text) or has_word("routine", text))
 
     # ---- stopping and asking
 
@@ -329,11 +371,14 @@ class Conductor:
 
     def _carry_out(self, text, early, jobs):
         self.agent.cancelled.clear()
+        self.agent.added = []
         self.request = text
         self.busy, self.started = True, time.monotonic()
-        self.dollars_before = self.agent.brain.usage.dollars
-        self.tokens_before = self.agent.brain.usage.tokens
-        calls_before = self.agent.brain.usage.calls
+        usage = self.agent.brain.usage
+        self.dollars_before, self.tokens_before, calls_before = self.before or (usage.dollars, usage.tokens, usage.calls)
+        self.before = None
+        with self.agent.guessing:
+            pass        # a guess that still reads the windows finishes first, and no other starts while busy
         self.say(f"> {text}")
         ok, words = False, ""
         try:
@@ -398,6 +443,11 @@ class Conductor:
         except Exception as e:   # one bad request must not end the show
             words = f"unexpected problem: {type(e).__name__}: {e}"
         finally:
+            left = self.agent.leftover()       # said when the request was already ending
+            if words != "Stopped":
+                for more in left:
+                    self.requests.put((more, None, []))
+            text = ". ".join([text, *self.agent.added])
             if words != "Stopped" and not self.agent.taken:
                 try:
                     waiting = self.agent.note(text)

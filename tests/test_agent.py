@@ -76,7 +76,7 @@ class Desk:
         self.did.append(("click at", point))
 
     def at(self, window, x, y):
-        return self.under
+        return self.under, False
 
     under = ""
 

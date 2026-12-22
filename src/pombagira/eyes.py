@@ -62,12 +62,22 @@ class Eyes:
         return self._ask(do="press", n=number)
 
     def at(self, window, x, y):
-        """Name of the control at a screen point, or ''."""
+        """(name, whether a web page chose it) of the control at a screen point. No name when it is not known."""
+        r = window["rect"]
         try:
-            return self._ask(do="at", pid=window["pid"], title=window["title"],
-                             x=x - window["rect"]["x"], y=y - window["rect"]["y"])
+            return tuple(self._ask(do="at", pid=window["pid"], title=window["title"], x=x - r["x"], y=y - r["y"],
+                                   width=r["w"], height=r["h"]))
         except RuntimeError:
-            return ""
+            return "", False
+
+    def middle(self, window, number):
+        """Where a control is on the screen, or None."""
+        r = window["rect"]
+        try:
+            x, y = self._ask(do="middle", n=number, width=r["w"], height=r["h"])
+        except RuntimeError:
+            return None
+        return r["x"] + x, r["y"] + y
 
     def read(self, window):
         try:

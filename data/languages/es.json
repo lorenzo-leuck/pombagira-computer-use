@@ -184,5 +184,22 @@
     "ella",
     "ellos",
     "ellas"
+  ],
+  "refers": [
+    "esto",
+    "eso",
+    "ese",
+    "esa",
+    "este",
+    "esta",
+    "aqui",
+    "alli",
+    "ahi",
+    "mismo",
+    "misma",
+    "otro",
+    "otra",
+    "otra vez",
+    "de nuevo"
   ]
 }
