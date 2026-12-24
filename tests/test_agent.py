@@ -83,12 +83,21 @@ class Desk:
     def controls(self, window):
         return []
 
+    def dialog(self, window):
+        return None
+
 
 class Model:
     """Replies with the given texts, one per turn."""
 
     def __init__(self, *replies):
         self.replies, self.heard, self.usage, self.settings = list(replies), [], Usage(), {"max_turns": 6}
+
+    choice = "none"       # the answer to the second chance
+
+    def once(self, system, text, cancelled):
+        self.offers = [*getattr(self, "offers", []), text]
+        return self.choice
 
     def lines(self, turns, cancelled):
         self.heard.append(turns)

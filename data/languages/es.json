@@ -201,5 +201,22 @@
     "otra",
     "otra vez",
     "de nuevo"
+  ],
+  "questions": [
+    "que",
+    "quien",
+    "quienes",
+    "cuando",
+    "donde",
+    "cual",
+    "cuales",
+    "cuanto",
+    "cuanta",
+    "cuantos",
+    "cuantas",
+    "por que",
+    "como",
+    "dime",
+    "explica"
   ]
 }
