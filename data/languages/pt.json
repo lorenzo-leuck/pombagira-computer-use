@@ -301,5 +301,26 @@
     "outra",
     "de novo",
     "novamente"
+  ],
+  "questions": [
+    "o que",
+    "que horas",
+    "que dia",
+    "quem",
+    "quando",
+    "onde",
+    "qual",
+    "quais",
+    "quanto",
+    "quanta",
+    "quantos",
+    "quantas",
+    "por que",
+    "porque",
+    "como",
+    "me diz",
+    "me diga",
+    "me conta",
+    "explica"
   ]
 }

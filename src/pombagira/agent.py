@@ -10,7 +10,7 @@ from pathlib import Path
 
 from vla_client.screen import ScreenPoint
 
-from . import config, dialogs, learned, notes, routines, system, words
+from . import config, dialogs, learned, nearby, notes, routines, system, words
 from .words import common as COMMON
 from .apps import Ambiguous, NotFound, normalize, resolve
 from .brain import Brain, BrainError, parse_line
@@ -140,6 +140,9 @@ class Agent:
         self.open_to_more = False      # the planner is at work and can take what the person says meanwhile
         self.more, self.added = [], []     # said meanwhile: not yet seen by the planner, and all of it
         self.lines = None              # the queue of the reply being read
+        self.aimed = False             # the mouse model chose where the last click went
+        self.offered = False           # the second chance of this request is used up
+        self.seen_names, self.seen_window = [], None      # what the last situation() listed, and where
         self.language = None           # of the last request whose language was clear
         self.hands.before_press = self.before_press
         self.esc_released = lambda: None
@@ -441,6 +444,7 @@ class Agent:
         self.numbers = {}
         self.roles = {}
         self.of_page = set()
+        self.seen_names, self.seen_window = [i["name"] for i in items if i["name"]], window
         shown, page = [], []
         for item in items:
             if not item["name"]:
@@ -692,6 +696,7 @@ class Agent:
 
     def aim(self, words, window, app):
         """One mouse instruction. What is really under the mouse decides whether to ask, not our words for it."""
+        self.aimed = True
         agreed = self.gate.risky(words)   # then permit() has asked already
         self.hands.before_press = None if agreed else self.before_press
         try:
@@ -962,6 +967,7 @@ class Agent:
             self.thinking = self.open_to_more = False
 
     def _think(self, request, already):
+        self.offered = bool(already)       # a second chance is for requests where nothing was done yet
         self.looked = self.nudged = self.tried = self.doubt = self.unproven = self.unseen = False
         self.entered = None
         self.proofs, self.touching, self.request, self.claim = 0, None, request, ""
@@ -1249,12 +1255,17 @@ class Agent:
                 except BrainError:
                     if not asks_for_action(self.request) and len(line.split()) >= 4:
                         return said + [line.strip()], results, line.strip(), False   # a question answered in plain words
-                    raise
+                    command = self.second_chance()
+                    if not command:
+                        raise
+                    return self.press_named(command)
                 if parsed is None:
                     continue
                 said.append(line.strip())
                 name, arg = parsed
                 self.log(f"{time.perf_counter() - start:5.2f}s  {name} {arg[:100]!r}")
+                if name == "done" and (command := self.second_chance()):
+                    return self.press_named(command)
                 if name == "done" and not self.tried and not self.nudged and asks_for_action(self.request):
                     self.nudged = True
                     return said, ["you have not done anything yet. Try with find, look or open before answering"], None, False
@@ -1330,6 +1341,52 @@ class Agent:
                 # Later lines assumed this one worked, so drop them and think again.
                 results.append("(the rest of your reply was skipped)")
                 return said, results, None, False
+
+    # ---- a short request that names something on the screen
+
+    def second_chance(self):
+        """The command for what a short request names on the screen, when the planner only answered in words. Else None."""
+        if self.offered or self.tried:
+            return None
+        self.offered = True            # once per request
+        window = self.seen_window
+        if not window or not nearby.worth_asking(self.request) or self.waiting():
+            return None
+        _, app = self.focused(self.bridge.context())
+        choices = nearby.options(self.seen_names[:2 * PAGE_NAMES], bool(app and "TerminalEmulator" in app.get("categories", ())))
+        try:
+            reply = self.brain.once(nearby.SYSTEM, nearby.question(self.request, window["title"], choices), self.cancelled)
+        except BrainError as e:
+            self.log(f"        no second chance: {e}")
+            return None
+        self.check()
+        command = None if self.more else nearby.decision(reply, choices)
+        self.log(f"        second chance: {command or reply.strip()[:60]!r}")
+        now, _ = self.focused(self.bridge.context())
+        return command if now and now["id"] == window["id"] else None
+
+    def press_named(self, command):
+        """Does what second_chance() found, and closes the request with what was pressed.
+
+        When only the mouse model could find it, that is a guess: the planner looks at the screen before it says so.
+        """
+        name, arg = parse_line(command)
+        self.tried, self.repeatable = True, False
+        self.show("acting", self.label(name, arg))
+        self.aimed = False
+        result = self.do(name, arg)
+        self.log(f"        {command[:100]!r}: {result}")
+        if self.aimed or result.startswith(("FAILED", "NOT")) or "nothing visible changed" in result:
+            self.unseen = True
+            return [command], [f"{command[:80]} -> {result}"], None, False
+        pt = self.portuguese(self.request)
+        if name == "scroll":
+            closing = "Rolei a página." if pt else "Scrolled the page."
+        elif name == "key":
+            closing = f"Apertei {arg}." if pt else f"Pressed {arg}."
+        else:
+            closing = f'Cliquei em "{arg[:80]}".' if pt else f'Clicked "{arg[:80]}".'
+        return [command], [], closing, False
 
     @staticmethod
     def label(name, arg):

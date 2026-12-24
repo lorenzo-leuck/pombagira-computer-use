@@ -195,5 +195,24 @@
     "again",
     "other",
     "another"
+  ],
+  "questions": [
+    "what",
+    "who",
+    "whose",
+    "when",
+    "where",
+    "which",
+    "why",
+    "how",
+    "tell me",
+    "is",
+    "are",
+    "am i",
+    "do i",
+    "does",
+    "did",
+    "can i",
+    "explain"
   ]
 }
