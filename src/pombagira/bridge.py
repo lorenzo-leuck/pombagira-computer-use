@@ -32,6 +32,10 @@ class BridgeError(Exception):
     pass
 
 
+class BridgeOld(BridgeError):
+    """GNOME runs an older version of the extension until the next login."""
+
+
 class NotAllowed(BridgeError):
     """The extension refused this program: it was not started by the person, or another one is in control."""
 
@@ -83,18 +87,17 @@ class Bridge:
         self.owner, self.claimed = owner, False
         version = self.version()
         if version < VERSION:
-            raise BridgeError("the old version of the GNOME extension is loaded. Log out and back in to load the new one")
+            raise BridgeOld("the old version of the GNOME extension is loaded. Log out and back in to load the new one")
         if claim:
             self._call("Claim", timeout=CLAIM_SECONDS)
             self.claimed = True
 
-    def _address(self):
+    def _send(self, method, signature, args, timeout, address=ADDRESS):
+        if self.owner is None:
+            raise BridgeMissing("the GNOME extension is not running")       # the screen is locked
         # The unique name, not the well-known one: a program that takes the name later is never asked.
-        return DBusAddress(ADDRESS.object_path, self.owner, ADDRESS.interface)
-
-    def _send(self, method, signature, args, timeout):
-        reply = self.router.send_and_get_reply(new_method_call(self._address(), method, signature, args),
-                                               timeout=timeout)
+        shell = DBusAddress(address.object_path, self.owner, address.interface)
+        reply = self.router.send_and_get_reply(new_method_call(shell, method, signature, args), timeout=timeout)
         try:
             body = reply.body
             if reply.header.message_type.name == "error":
@@ -132,9 +135,12 @@ class Bridge:
         """A big number on each screen for a few seconds, counted from the left. Returns how many there are."""
         return self._call("ShowScreens", timeout=3)["screens"]
 
+    def _desktop(self):
+        return self._call("Context", timeout=5)
+
     def context(self):
         """What is open and installed, without Pombagira's own window: the agent must never operate itself."""
-        context = self._call("Context", timeout=5)
+        context = self._desktop()
         own = config.APP_ID + ".desktop"
         # GNOME does not list dialogs. When nothing in the list has the focus, the newest window's dialog probably has it.
         if not any(w["focused"] for w in context["windows"]):
@@ -178,49 +184,58 @@ class Bridge:
     def take(self):
         return self._call("Take", timeout=3).get("secret") or None
 
+    def _listen(self, rule, name, heard):
+        """Calls back on a thread of its own with each signal that fits. It listens before this returns, so none is lost."""
+        messages = self.router.filter(rule, bufsize=32)
+        queue = messages.__enter__()
+        reply = self.router.send_and_get_reply(message_bus.AddMatch(rule), timeout=5)
+        if reply.header.message_type.name == "error":
+            raise BridgeError(f"cannot listen to GNOME: {reply.body}")
+
+        def listen():
+            while (message := queue.get()) is not None:
+                heard(message)
+
+        threading.Thread(target=listen, name=name, daemon=True).start()
+
     def on_presence(self, callback):
         """Calls back with False when the extension goes away (GNOME turns it off while the screen is locked) and
         True when it is back, checked and claimed again. By then it has forgotten our shortcuts."""
         rule = MatchRule(type="signal", interface="org.freedesktop.DBus", member="NameOwnerChanged",
                          path="/org/freedesktop/DBus")
         rule.add_arg_condition(0, ADDRESS.bus_name)
-        self._presence_filter = self.router.filter(rule, bufsize=16)
-        queue = self._presence_filter.__enter__()
-        self.router.send_and_get_reply(message_bus.AddMatch(rule), timeout=5)
 
-        def listen():
-            while (message := queue.get()) is not None:
-                # Only the bus itself announces owners.
-                if message.header.fields.get(HeaderFields.sender) != "org.freedesktop.DBus":
-                    continue
-                if not message.body[2]:
-                    self.owner = None
-                    callback(False)
-                    continue
+        def heard(message):
+            # Only the bus itself announces owners.
+            if message.header.fields.get(HeaderFields.sender) != "org.freedesktop.DBus":
+                return
+            here = bool(message.body[2])
+            if here:
                 try:
                     self.attach(self.claimed)
                 except Exception as e:
-                    self.owner = None
                     print(f"bridge: {e}", file=sys.stderr, flush=True)
-                    callback(False)
-                    continue
-                callback(True)
+                    here = False
+            if not here:
+                self.owner = None
+            callback(here)
 
-        threading.Thread(target=listen, name="bridge-presence", daemon=True).start()
+        self._listen(rule, "bridge-presence", heard)
 
     def on_key(self, callback):
         """Calls back with the shortcut each time one of ours is pressed. Only GNOME Shell can say so."""
         rule = MatchRule(type="signal", interface=ADDRESS.interface, member="Key", path=ADDRESS.object_path)
-        # Subscribe before returning, so a key pressed right away is not lost.
-        self._key_filter = self.router.filter(rule, bufsize=32)
-        queue = self._key_filter.__enter__()
-        reply = self.router.send_and_get_reply(message_bus.AddMatch(rule), timeout=5)
-        if reply.header.message_type.name == "error":
-            raise BridgeError(f"cannot listen for shortcuts: {reply.body}")
+        self._listen(rule, "bridge-keys", lambda message: self.is_shell(message) and callback(message.body[0]))
 
-        def listen():
-            while (message := queue.get()) is not None:
-                if self.is_shell(message):
-                    callback(message.body[0])
 
-        threading.Thread(target=listen, name="bridge-keys", daemon=True).start()
+def connect(claim=True):
+    """The way to the windows in this session: our extension or, until the next login, its stand-in."""
+    from .standin import StandIn
+    try:
+        return Bridge(claim)
+    except (BridgeMissing, BridgeOld):
+        try:
+            return StandIn()
+        except BridgeMissing:
+            pass
+        raise

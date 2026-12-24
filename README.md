@@ -74,9 +74,13 @@ an NVIDIA card, about 8 GB of packages and 7 GB of models, which take about 21 G
 
 Then open Pombagira from its icon:
 
-1. Click **Install**. The window shows the progress of each download.
+1. Click **Install**. If GNOME then asks to install **Window Control**, press **Install** there too. The window shows the
+   progress of each download.
 2. Enter your OpenAI API key.
-3. If the window asks you to, log out and back in. GNOME loads new extensions only at login, so this is needed once.
+
+You do not have to log out. GNOME loads a new extension like Pombagira's only at login, so until then Window Control, from
+extensions.gnome.org, moves the windows. At your next login Pombagira's own extension takes over, with the shortcuts and
+the floating bar, and removes Window Control. If you refuse it, log out and back in once instead.
 
 To use it:
 
@@ -287,6 +291,12 @@ run can reach the same session bus, so Pombagira has these protections:
 - **No keylogging.** The extension refuses to take plain keys; only shortcuts with Super, Ctrl or Alt, and Esc.
 - **Protected screen permission.** GNOME keeps "Remember This Selection" in a store every program can list
   and reuse. Pombagira takes its entry out between uses and the extension holds it in memory until you log out.
+- **Until the next login after installing**, the extension's rules above do not apply yet: if you allow it in GNOME's window,
+  [Window Control](https://extensions.gnome.org/extension/10886/window-control/) does its work, and that one serves any
+  program. Others you run can then list windows with their titles, move and close them. Typing, clicking and seeing the
+  screen stay behind GNOME's sharing window, which asks at each play. A question is answered by voice or with the buttons
+  of a notification, which count only when GNOME Shell itself reports the click. A few seconds after the next login,
+  Pombagira's extension is in charge and Window Control is gone, even if you do not open the app.
 - **No pipes.** Its parts talk over sockets, which other programs cannot open through `/proc` to slip in fake words.
 
 These protections have limits. A program running under your account can change files in your home folder, including

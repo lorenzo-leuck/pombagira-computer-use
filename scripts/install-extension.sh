@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Turns on the desktop bridge for this user. No sudo.
 # GNOME looks for extensions only when a session starts. The .deb puts ours in the system, so an account that logs in
-# after that needs no log out. Without it this copies the extension to the user's folder: log out and back in once.
+# after that has it at once. Otherwise it starts at the next login, and until then the app offers a stand-in, so nobody
+# has to log out (src/pombagira/standin.py).
 #   scripts/install-extension.sh            install or update
 #   scripts/install-extension.sh --remove   uninstall
 set -euo pipefail
@@ -51,6 +52,12 @@ PY
 if [ "${1:-}" = --remove ]; then
   set_enabled off
   rm -rf "$DEST"
+  MARK="${XDG_CONFIG_HOME:-$HOME/.config}/pombagira/stand-in"     # the app put the stand-in there, or only turned it on
+  if [ -f "$MARK" ]; then
+    [ "$(cat "$MARK")" = off ] && undo=disable || undo=uninstall
+    gnome-extensions $undo window-control@carlo9890.github.io || true
+    rm -f "$MARK"
+  fi
   echo "Removed. Log out and back in to finish."
   exit 0
 fi
@@ -85,5 +92,5 @@ drop_old_shortcut
 "$ROOT/scripts/install-app.sh" >/dev/null   # Super+I starts the app's "play" action
 echo "Installed in $DEST"
 echo "Super+I now belongs to the extension: it starts and stops Pombagira."
-echo "If GNOME has not seen the extension yet, save your work, log out and log back in. Then try:"
-echo "  $ROOT/scripts/pomba talk"
+echo "If GNOME has not seen the extension yet, it starts at your next login. Until then, open Pombagira:"
+echo "it offers a way that needs no log out."

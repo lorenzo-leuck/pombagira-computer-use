@@ -52,7 +52,8 @@ and the apps installed on the system. Each of these has its own behaviour and ch
 rough edges where Pombagira and GNOME could fit together better. Some found so far:
 
 - GNOME's screen sharing window appears every time the user presses play, even after they tick *Remember This Selection*.
-- Most new users have to log out once after installing, because GNOME loads new extensions only at login.
+- GNOME loads new extensions only at login. In the session Pombagira was installed in, Window Control stands in for ours
+  (`standin.py`), without the shortcuts and the floating bar.
 - New user accounts behave differently, with another default browser and first-run pages.
 - Firefox, Ubuntu's default browser, does not work as well as Chrome.
 - Some messages do not say clearly what happened and what the user can do next.
@@ -178,7 +179,7 @@ with its venv module (`python3-venv` on Ubuntu). The project runs on Python 3.13
 An NVIDIA card is optional: without one, speech runs on the processor and the mouse model is left out.
 
     scripts/setup.sh               # the Python environments in .venvs/ and Dexter in vendor/; no sudo
-    scripts/install-extension.sh   # the GNOME extension and the app icon; then log out and back in once
+    scripts/install-extension.sh   # the GNOME extension, which starts at the next login, and the app icon
     scripts/pomba                  # the app
 
 The models (speech and mouse) are downloaded from the app, or with `scripts/download-models.sh`. Packages and
@@ -225,6 +226,7 @@ These tests need other options:
     POMBA_MODELS=$(mktemp -d) tests/headless.sh .venvs/app/bin/python tests/newcomer.py    # a new user's downloads
     tests/headless.sh .venvs/app/bin/python tests/outdated.py                              # after an update
     NEW_ACCOUNT=1 tests/headless.sh .venvs/app/bin/python tests/first_use.py               # the first login after the .deb
+    LOGGED_IN=1 DEMO_APPS=1 tests/headless.sh .venvs/app/bin/python tests/no_logout.py     # the .deb installed while logged in
     tests/compare_planners.sh results.txt luna '{}' NAME '{"api": "chat", ...}'            # another planner, same tests
 
 In the hidden session, the extension accepts any program so that the tests can inspect the desktop

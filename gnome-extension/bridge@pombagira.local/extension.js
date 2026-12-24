@@ -83,6 +83,10 @@ const DENIED = 'org.freedesktop.DBus.Error.AccessDenied';
 // secret outlives the program that kept it: the next start, by the person, takes it back.
 const kept = {pid: 0, start: '', secret: ''};
 
+const STAND_IN = 'window-control@carlo9890.github.io';
+const LOADED = Date.now() / 1000;   // once per login
+const SETTLE_SECONDS = 5;           // by then GNOME has started the other extensions too
+
 const OPEN_TIMEOUT_MS = 20000;
 const PLACE_TIMEOUT_MS = 1500;
 const POLL_MS = 15;
@@ -852,8 +856,33 @@ class Bridge {
     }
 }
 
+// In the session Pombagira was installed in, GNOME does not have this extension yet, and the app has Window Control do
+// its work (standin.py). Any program can use that one, so it goes as soon as this one takes over. The app left a mark:
+// "off" when the person had it already, turned off, and empty when the app installed it.
+async function dropStandIn() {
+    const mark = Gio.File.new_for_path(`${GLib.get_user_config_dir()}/pombagira/stand-in`);
+    let undo;
+    try {
+        const made = mark.query_info('time::modified', Gio.FileQueryInfoFlags.NONE, null).get_modification_date_time();
+        if (made.to_unix() >= LOADED)
+            return;         // from this session: this version is too old for the app, which is using the other one
+        const [, text] = mark.load_contents(null);
+        undo = new TextDecoder().decode(text) === 'off' ? 'DisableExtension' : 'UninstallExtension';
+    } catch {
+        return;             // no mark, as in every other session
+    }
+    await Gio.DBus.session.call('org.gnome.Shell', '/org/gnome/Shell', 'org.gnome.Shell.Extensions', undo,
+        new GLib.Variant('(s)', [STAND_IN]), null, Gio.DBusCallFlags.NONE, -1, null);
+    mark.delete(null);
+}
+
 export default class PombagiraBridge extends Extension {
     enable() {
+        this._settling = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, SETTLE_SECONDS, () => {
+            this._settling = 0;
+            dropStandIn().catch(logError);
+            return GLib.SOURCE_REMOVE;
+        });
         this._bridge = new Bridge();
         this._dbus = Gio.DBusExportedObject.wrapJSObject(IFACE, this._bridge);
         this._bridge.dbus = this._dbus;
@@ -863,6 +892,9 @@ export default class PombagiraBridge extends Extension {
     }
 
     disable() {
+        if (this._settling)
+            GLib.source_remove(this._settling);
+        this._settling = 0;
         if (this._owner)
             Gio.bus_unown_name(this._owner);
         this._owner = 0;

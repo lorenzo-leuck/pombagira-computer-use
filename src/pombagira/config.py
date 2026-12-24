@@ -28,6 +28,12 @@ MODELS = Path(os.environ.get("POMBA_MODELS") or DATA / "models")
 PORTUGUESE = (os.environ.get("LANGUAGE") or os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES")
               or os.environ.get("LANG", "en")).lower().startswith("pt")
 
+
+def tr(en, pt):
+    """A text for the person, in the language of their desktop."""
+    return pt if PORTUGUESE else en
+
+
 DEFAULTS = {
     "talk_key": "<Super>k",
     "language": "auto",          # or pt-BR, en-US... Fixing it makes short commands more reliable.
@@ -62,6 +68,10 @@ def moved():
 
 
 EXTENSION = ROOT / "gnome-extension" / "bridge@pombagira.local"
+# Stands in for it in the session Pombagira was installed in (standin.py). The mark tells ours what to undo when it takes
+# over at the next login: empty when we installed the other one, "off" when the person had it already, turned off.
+STAND_IN = "window-control@carlo9890.github.io"
+STAND_IN_MARK = HOME / "stand-in"
 
 
 def shells():

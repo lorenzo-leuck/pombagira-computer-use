@@ -33,7 +33,7 @@ Pombagira acts on someone's desktop. Look hardest at:
 
 - `src/pombagira/gate.py` and anything that decides whether an action needs the person's OK. A change that lets a
   risky action (sending, deleting, paying, running in a terminal, closing) through without asking is a blocking issue.
-- `src/pombagira/hands.py`, `bridge.py` and `gnome-extension/`: what can move the mouse, press keys or see the screen.
+- `src/pombagira/hands.py`, `bridge.py`, `standin.py` and `gnome-extension/`: what can move the mouse, press keys or see the screen.
   Nothing outside the app may drive these: no web page, other program or file content.
 - Text from the screen, web pages, files or the model treated as a command.
 - New network calls, telemetry, or personal data (names, files, the screen) sent anywhere the person did not choose.

@@ -18,8 +18,9 @@ from dexter_client.errors import PermissionMissing
 
 from . import config, spending
 from .__main__ import load_aliases
-from .bridge import Bridge, BridgeError, BridgeMissing, NotAllowed
+from .bridge import BridgeError, BridgeMissing, BridgeOld, NotAllowed, connect
 from .conductor import Conductor
+from .config import tr
 from .hands import HandsError, forget_listed_permissions
 
 # Libraries may print. Keep the real output for our events, and send the rest to stderr.
@@ -71,7 +72,7 @@ class Show(Conductor):
             emit("listening", on=False)   # before the explanation, which must stay on the window
             print(f"speech: {event['text']}", file=sys.stderr, flush=True)
             if "no target node" in event["text"]:
-                event = event | {"text": say("no microphone was found", "nenhum microfone foi encontrado")}
+                event = event | {"text": tr("no microphone was found", "nenhum microfone foi encontrado")}
         super().hear(event)
 
     def carry_out(self, text, early=None, jobs=()):
@@ -98,10 +99,6 @@ def check_planner(brain):
         raise Fatal("bad-key")
 
 
-def say(en, pt):
-    return pt if config.PORTUGUESE else en
-
-
 def share(show):
     """GNOME's dialog, at every start: which screen to control.
 
@@ -120,8 +117,8 @@ def share(show):
             time.sleep(1.5)     # GNOME forgot the choice and asks after all
             if show.hands.session is not None:
                 return
-        show.bridge.pill("ask", say('Turn on "Allow Remote Interaction", click a monitor, press Share',
-                                    'Ligue "Permitir interação remota", clique num monitor e aperte Compartilhar'), "", 0.0)
+        show.bridge.pill("ask", tr('Turn on "Allow Remote Interaction", click a monitor, press Share',
+                                   'Ligue "Permitir interação remota", clique num monitor e aperte Compartilhar'), "", 0.0)
     threading.Thread(target=instruct, daemon=True).start()
     try:
         with show.turn:
@@ -227,7 +224,7 @@ def main():
         done.set()
 
     try:
-        Bridge(claim=False).close()     # finds an old extension before anything starts
+        connect(claim=False).close()     # finds an old extension before anything starts
         forget_listed_permissions()
         show = Show(config.load(), load_aliases(), say=lambda text: print(text, file=sys.stderr, flush=True))
     except BridgeMissing:
@@ -239,7 +236,7 @@ def main():
         return 1
     except BridgeError as e:
         print(f"bridge: {e}", file=sys.stderr, flush=True)
-        emit("fatal", text="old-extension" if "old version" in str(e) else "bridge-taken")
+        emit("fatal", text="old-extension" if isinstance(e, BridgeOld) else "bridge-taken")
         return 1
     show.ended = end
     threading.Thread(target=obey, daemon=True).start()

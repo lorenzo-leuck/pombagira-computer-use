@@ -8,7 +8,7 @@ from . import config, layout, learned, routines
 from .agent import Agent, GaveUp, Refused, Stopped, language
 from .apps import Ambiguous, NotFound, normalize
 from .brain import BrainError
-from .bridge import Bridge, BridgeError, BridgeMissing
+from .bridge import BridgeError, BridgeMissing, connect
 from .commands import NotUnderstood, asks_back, asks_minimize_all, asks_screens
 from .ears import Ears
 from .early import Early, corrects
@@ -18,6 +18,7 @@ from .runner import by_app, describe, plan
 from .words import has as has_word
 
 STOP, ALLOW = "Escape", "<Super>Return"
+REFUSE = "no"       # not a key: the "No" button of the stand-in's question. Unlike Esc, it leaves the microphone on
 STOP_WORDS = {"stop", "cancel", "cancel that", "never mind", "nevermind", "stop it",
               "para", "pare", "cancela", "parar", "para tudo", "esquece"}
 YES = {"yes", "yeah", "yep", "sim", "confirm", "confirma", "confirmo", "allow", "pode"}
@@ -43,7 +44,7 @@ class Conductor:
         self.settings = settings or config.load()
         self.aliases = aliases or {}
         self.say = say
-        self.bridge = Bridge()
+        self.bridge = connect()
         wanted = (self.settings["mouse_model"] and config.nvidia()) if mouse is None else mouse   # no card: no mouse model
         self.mouse = MouseServer() if wanted else None
         self.hands = Hands(self.mouse, SealedTokens(self.bridge))
@@ -159,6 +160,8 @@ class Conductor:
     def _key(self, accelerator):
         if accelerator == ALLOW:
             self.reply(True)
+        elif accelerator == REFUSE:
+            self.reply(False)
         elif accelerator == STOP:
             self.stop()
         elif accelerator == self.settings["talk_key"]:

@@ -11,7 +11,7 @@ from dexter_client.errors import PermissionMissing
 
 from . import config
 from .apps import Ambiguous, NotFound, normalize, resolve
-from .bridge import Bridge, BridgeError, BridgeMissing, NotAllowed
+from .bridge import BridgeError, BridgeMissing, NotAllowed, connect
 from .commands import NotUnderstood
 from .hands import HandsError
 from .runner import describe, plan, run
@@ -85,7 +85,7 @@ def perform(words, talk):
     """`talk` listens until Ctrl+C. `do` carries out one typed request with the same machinery."""
     from .conductor import Conductor
     settings = config.load()
-    Bridge(claim=False).close()    # finds an old extension before anything starts
+    connect(claim=False).close()    # finds an old extension before anything starts
     print("Starting… (the first time, GNOME asks to share the screen: turn on \"Allow Remote Interaction\", "
           "pick the monitor, press Share)")
     print("GNOME asks before a terminal command may control the desktop: press Super+Enter.")
@@ -144,7 +144,7 @@ def main():
     bridge = None
     try:
         print("GNOME asks before a terminal command may control the desktop: press Super+Enter.", file=sys.stderr)
-        bridge = Bridge()
+        bridge = connect()
         if args.context:
             print(json.dumps(bridge.context(), indent=2, ensure_ascii=False))
             return 0

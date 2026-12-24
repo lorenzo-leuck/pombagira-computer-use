@@ -28,9 +28,10 @@ if [ -f "/usr/share/applications/$ICON" ]; then
   sed "s|/opt/pombagira|$ROOT|" "/usr/share/applications/$ICON" >"$BOX/data/applications/$ICON"
 fi
 # NEW_ACCOUNT=1: like the first login after the .deb was installed. The extension is in the system, turned off.
-if [ "${NEW_ACCOUNT:-0}" = 1 ]; then
+# LOGGED_IN=1: like before the .deb was installed. The test puts the extension in $BOX/system, with GNOME already running.
+if [ "${NEW_ACCOUNT:-0}" = 1 ] || [ "${LOGGED_IN:-0}" = 1 ]; then
   mkdir -p "$BOX/system/gnome-shell/extensions"
-  cp -r "$ROOT/gnome-extension/$UUID" "$BOX/system/gnome-shell/extensions/"
+  [ "${LOGGED_IN:-0}" = 1 ] || cp -r "$ROOT/gnome-extension/$UUID" "$BOX/system/gnome-shell/extensions/"
   export XDG_DATA_DIRS="$BOX/system:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
 else
   cp -r "$ROOT/gnome-extension/$UUID" "$BOX/data/gnome-shell/extensions/"
@@ -74,7 +75,7 @@ env -u DISPLAY -u WAYLAND_DISPLAY -u DBUS_SESSION_BUS_ADDRESS -u XAUTHORITY \
   GSETTINGS_BACKEND=keyfile XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=GNOME \
   POMBA_TEST_SESSION="${POMBA_TEST_SESSION:-1}" \
   dbus-run-session -- bash -c '
-    [ "${NEW_ACCOUNT:-0}" = 1 ] || gsettings set org.gnome.shell enabled-extensions "[\"$UUID\"]"
+    [ "${NEW_ACCOUNT:-0}${LOGGED_IN:-0}" = 00 ] && gsettings set org.gnome.shell enabled-extensions "[\"$UUID\"]"
     gsettings set org.gnome.shell welcome-dialog-last-shown-version 999
     gsettings set org.gnome.shell favorite-apps "$FAVORITES"
     # Private sound and video server, so screen sharing works without touching yours.
@@ -83,19 +84,31 @@ env -u DISPLAY -u WAYLAND_DISPLAY -u DBUS_SESSION_BUS_ADDRESS -u XAUTHORITY \
     # Accessibility service, normally started by systemd.
     gdbus call --session --dest org.a11y.Bus --object-path /org/a11y/bus --method org.a11y.Bus.GetAddress >/dev/null 2>&1
     /usr/libexec/at-spi2-registryd >"$BOX/atspi.log" 2>&1 &
-    gnome-shell --unsafe-mode --headless --no-x11 --wayland-display=pomba-test \
-      --virtual-monitor 2560x1080 --virtual-monitor 1920x1080 >"$BOX/shell.log" 2>&1 &
-    SHELL_PID=$!
     export WAYLAND_DISPLAY=pomba-test
-    [ "${NEW_ACCOUNT:-0}" = 1 ] && sleep 6
-    for _ in $(seq $([ "${NEW_ACCOUNT:-0}" = 1 ] && echo 1 || echo 200)); do
-      gdbus call --session --dest local.pombagira.Bridge --object-path /local/pombagira/Bridge \
-        --method local.pombagira.Bridge.Version >/dev/null 2>&1 && break
-      sleep 0.1
-    done
+    login() {
+      env -u WAYLAND_DISPLAY gnome-shell --unsafe-mode --headless --no-x11 --wayland-display=pomba-test \
+        --virtual-monitor 2560x1080 --virtual-monitor 1920x1080 >>"$BOX/shell.log" 2>&1 &
+      SHELL_PID=$!
+      if gsettings get org.gnome.shell enabled-extensions | grep -q "$UUID"; then
+        for _ in $(seq 200); do
+          gdbus call --session --dest local.pombagira.Bridge --object-path /local/pombagira/Bridge \
+            --method local.pombagira.Bridge.Version >/dev/null 2>&1 && break
+          sleep 0.1
+        done
+      else
+        sleep 6     # the extension is off, so nothing says when GNOME is ready
+      fi
+    }
+    login
     dbus-update-activation-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE 2>/dev/null
     status=0
-    "$@" >&3 2>&4 || status=$?
+    LOGIN=1 "$@" >&3 2>&4 || status=$?
+    if [ "$status" = 75 ]; then     # the test asks for a log out: GNOME starts again, and the test goes on with LOGIN=2
+      kill $SHELL_PID; wait $SHELL_PID 2>/dev/null
+      login
+      status=0
+      LOGIN=2 "$@" >&3 2>&4 || status=$?
+    fi
     grep -iE "pombagira|JS ERROR|bridge@" "$BOX/shell.log" | head -20 >&4 || true
     [ "$status" = 0 ] || tail -5 "$BOX/shell.log" >&4
     [ -z "${KEEP_LOGS:-}" ] || cp "$BOX"/*.log "$KEEP_LOGS/"

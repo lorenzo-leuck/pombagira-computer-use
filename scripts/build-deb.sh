@@ -68,7 +68,7 @@ Installed-Size: $SIZE
 Maintainer: $MAINTAINER
 Homepage: https://github.com/lorenzo-leuck/pombagira-computer-use
 Depends: python3 (>= 3.10), python3-gi, python3-venv, gir1.2-gtk-4.0, gir1.2-adw-1, gnome-shell (>= 49),
- libglib2.0-bin, pipewire-bin, wl-clipboard, tesseract-ocr, tesseract-ocr-eng, tesseract-ocr-por, curl, git
+ libglib2.0-bin, pipewire-bin, wl-clipboard, tesseract-ocr, tesseract-ocr-eng, tesseract-ocr-por, curl, git, unzip
 Description: Voice assistant that uses your GNOME desktop for you
  Pombagira opens and arranges apps, searches, writes, clicks and reads the screen when you talk to it.
  Speech is recognized on this computer. A small online model plans the steps.
@@ -83,6 +83,8 @@ cat >"$STAGE/DEBIAN/postrm" <<'POSTRM'
 set -e
 if [ "$1" = purge ] || [ "$1" = remove ]; then
   echo "Pombagira's downloads stay in each user's ~/.local/share/pombagira, and its settings in ~/.config/pombagira."
+  echo "If ~/.config/pombagira/stand-in is there, so does the extension it used before the first login. To remove it:"
+  echo "  gnome-extensions uninstall window-control@carlo9890.github.io"
 fi
 POSTRM
 chmod 755 "$STAGE/DEBIAN/postrm"

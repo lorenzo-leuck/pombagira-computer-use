@@ -25,19 +25,18 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gsk, Gtk, Pango  # noqa: E402
 
 from . import config, routines, spending  # noqa: E402
 from .catalog import EFFORT, PLANNERS, PRICES  # noqa: E402
+from .config import tr  # noqa: E402
 from .progress import Progress  # noqa: E402
 
 SCRIPTS = config.ROOT / "scripts"
+EXTENSIONS = "org.gnome.Shell", "/org/gnome/Shell", "org.gnome.Shell.Extensions"
+ACTIVE = 1         # GNOME's word for an extension that is running
 LANGUAGES = ["auto", "pt-BR", "en-US"]
 SILENCES = [30, 300, 1800, 0]      # seconds
 OPENAI = config.DEFAULTS["brain"]["base_url"]
 DOWNLOADS = os.environ | {"MODELS_DIR": str(config.MODELS)}
 SERVER_KEY = "POMBA_SERVER_KEY"
 OTHER = len(PLANNERS)          # position of "Another server" in the list
-
-
-def tr(en, pt):
-    return pt if config.PORTUGUESE else en
 
 
 def usd(value):
@@ -344,6 +343,7 @@ class Window(Adw.ApplicationWindow):
         self.setup_job, self.quiet, self.turn, self.trouble = None, False, None, ""
         self.session, self.session_rows = None, []
         self.why, self.fix, self.bridge_state, self.shell = "", None, "missing", ""
+        self.gnome_asks, self.no_stand_in = False, False      # GNOME's own dialog is open; it came to nothing
 
         self.banner = Adw.Banner()
         self.banner.connect("button-clicked", lambda _b: self.banner_action())
@@ -673,6 +673,10 @@ class Window(Adw.ApplicationWindow):
                                          f"{count} telas, contadas da esquerda. Diga: abre o navegador na tela 2"))
 
     def show_screens(self):
+        if self.bridge_state == "standin":
+            self.toast(tr("The numbers can show after your next login", "Os números aparecem depois do seu próximo login"))
+            return
+
         def done(bus, result):
             try:
                 bus.call_finish(result)
@@ -697,9 +701,10 @@ class Window(Adw.ApplicationWindow):
     # ---- what is missing
 
     def extension(self):
-        """'ok', 'old' (a log out loads the new one), 'outdated' (an older copy is installed), 'missing',
-        or 'unsupported' (this GNOME is not one the extension is made for: no log out helps)."""
-        name = "bridge@pombagira.local"
+        """'ok', 'standin' (Window Control does its work until the next login), 'old' (GNOME finds the new one at the next
+        login), 'outdated' (an older copy is installed), 'missing', or 'unsupported' (this GNOME is not one the extension is
+        made for: no log out helps)."""
+        name = config.EXTENSION.name
         try:
             self.shell = Gio.bus_get_sync(Gio.BusType.SESSION).call_sync(
                 "org.gnome.Shell", "/org/gnome/Shell", "org.freedesktop.DBus.Properties", "Get",
@@ -729,7 +734,51 @@ class Window(Adw.ApplicationWindow):
                 return "old"
         installed = (folder / "extension.js").exists()
         enabled = name in Gio.Settings.new("org.gnome.shell").get_strv("enabled-extensions")
-        return "old" if installed and enabled else "missing"
+        if not (installed and enabled):
+            return "missing"
+        return "standin" if self.gnome("GetExtensionInfo", config.STAND_IN).get("state") == ACTIVE else "old"
+
+    def gnome(self, method, uuid):
+        """What GNOME answers about one extension. Empty when it does not know it."""
+        try:
+            return Gio.bus_get_sync(Gio.BusType.SESSION).call_sync(
+                *EXTENSIONS, method, GLib.Variant("(s)", (uuid,)), None, Gio.DBusCallFlags.NONE, 3000).unpack()[0]
+        except GLib.Error:
+            return {}
+
+    def add_stand_in(self):
+        """GNOME finds our extension only at the next login. Those it installs itself from extensions.gnome.org run at once,
+        so Window Control does the work until then. GNOME asks the person first, in a dialog of its own."""
+        def ended(added):
+            self.gnome_asks = False
+            self.no_stand_in = not added or self.extension() == "old"
+            self.refresh()
+
+        def done(bus, result):
+            try:
+                answer = bus.call_finish(result).unpack()[0]
+            except GLib.Error as e:
+                answer = e.message.split(": ", 1)[-1]
+                self.toast(tr("GNOME could not install Window Control: ", "O GNOME não conseguiu instalar o Window Control: ") + answer)
+            if answer == "successful":
+                GLib.timeout_add_seconds(1, lambda: ended(True) and False)      # it needs a moment to start
+            else:
+                config.STAND_IN_MARK.unlink(missing_ok=True)
+                ended(False)
+        config.STAND_IN_MARK.parent.mkdir(parents=True, exist_ok=True)
+        there = self.gnome("GetExtensionInfo", config.STAND_IN)
+        if there:
+            if there.get("state") != ACTIVE and not config.STAND_IN_MARK.exists():
+                config.STAND_IN_MARK.write_text("off")      # the person's own, which they had turned off
+            self.gnome("EnableExtension", config.STAND_IN)
+            GLib.timeout_add_seconds(1, lambda: ended(True) and False)
+            return
+        config.STAND_IN_MARK.touch()        # before the answer: closing this window must not leave the extension behind
+        self.gnome_asks = True
+        Gio.bus_get_sync(Gio.BusType.SESSION).call(
+            *EXTENSIONS, "InstallRemoteExtension", GLib.Variant("(s)", (config.STAND_IN,)), None, Gio.DBusCallFlags.NONE,
+            GLib.MAXINT, None, done)        # as long as the person takes to answer
+        self.refresh()
 
     def programs(self):
         need = ["app/bin/python", "speech/bin/python"] + (["dexter-server/bin/dexter-server"] if self.mouse_on.get_active() else [])
@@ -763,8 +812,8 @@ class Window(Adw.ApplicationWindow):
         self.bridge_state = self.extension()
         programs = self.programs()
         self.show_installation(programs)
-        busy = self.setup_job or self.speech.job or self.dexter.job
-        self.banner.set_revealed(not busy and (not programs or self.bridge_state != "ok"))
+        busy = self.gnome_asks or self.setup_job or self.speech.job or self.dexter.job
+        self.banner.set_revealed(not busy and (not programs or self.bridge_state not in ("ok", "standin")))
         if self.bridge_state == "unsupported":
             self.banner.set_title(tr(f"GNOME {self.shell} is not supported yet", f"O GNOME {self.shell} ainda não é suportado"))
             self.banner.set_button_label(None)
@@ -778,6 +827,10 @@ class Window(Adw.ApplicationWindow):
             self.banner.set_title(tr("Pombagira was updated: its GNOME extension needs updating too",
                                      "A Pombagira foi atualizada: a extensão do GNOME também precisa ser"))
             self.banner.set_button_label(tr("Update", "Atualizar"))
+        elif self.bridge_state == "old" and not self.no_stand_in:
+            self.banner.set_title(tr("Last step: GNOME asks to install Window Control. Press Install there",
+                                     "Último passo: o GNOME pergunta se instala o Window Control. Aperte Instalar lá"))
+            self.banner.set_button_label(tr("Turn On", "Ligar"))
         elif self.bridge_state == "old":
             self.banner.set_title(tr("Last step: log out once. GNOME only finds new extensions at login",
                                      "Último passo: saia da sessão uma vez. O GNOME só acha extensões novas ao entrar"))
@@ -785,7 +838,9 @@ class Window(Adw.ApplicationWindow):
         # What is missing, and what pressing play does about it. The button never looks dead: it helps.
         fix = None
         versions = ", ".join(str(v) for v in config.shells())
-        if self.setup_job:
+        if self.gnome_asks:
+            why = tr("Press Install in GNOME's window", "Aperte Instalar na janela do GNOME")
+        elif self.setup_job:
             why = tr("Installing the packages…", "Instalando os pacotes…")
         elif self.bridge_state == "unsupported":
             why = tr(f"Pombagira works on GNOME {versions}. This computer has GNOME {self.shell}",
@@ -810,15 +865,24 @@ class Window(Adw.ApplicationWindow):
         elif not custom and not has_key:
             why, fix = tr("Add your OpenAI key to begin", "Adicione sua chave da OpenAI para começar"), self.key
         elif self.bridge_state == "old":
-            why, fix = tr("Log out and back in, then press play", "Saia da sessão, entre de novo e aperte o play"), self.banner_action
+            why, fix = (tr("Log out and back in, then press play", "Saia da sessão, entre de novo e aperte o play") if self.no_stand_in else
+                        tr("One last step to begin", "Um último passo para começar")), self.banner_action
         else:
             why = ""
         self.why, self.fix = why, fix
         self.play.set_tooltip_text(why or tr("Play", "Começar"))
         self.headline.set_label(self.trouble or why or tr("Press play and talk", "Aperte o play e fale"))
-        self.caption.set_visible(not why and not self.trouble)
-        self.caption.set_label(tr("Pombagira opens apps, arranges windows, searches, writes and uses the mouse for you.",
-                                  "A Pombagira abre apps, organiza janelas, pesquisa, escreve e usa o mouse por você."))
+        self.caption.set_visible(self.gnome_asks or not why and not self.trouble)
+        about = tr("Pombagira opens apps, arranges windows, searches, writes and uses the mouse for you.",
+                   "A Pombagira abre apps, organiza janelas, pesquisa, escreve e usa o mouse por você.")
+        if self.gnome_asks:
+            about = tr("Window Control moves the windows for Pombagira until your next login. Then Pombagira's own extension "
+                       "takes over and removes it.", "O Window Control move as janelas para a Pombagira até o seu próximo login. "
+                       "Aí a extensão da própria Pombagira assume e o remove.")
+        elif self.bridge_state == "standin":
+            about += "\n" + tr("Super+I and the other shortcuts start at your next login.",
+                               "O Super+I e os outros atalhos começam no seu próximo login.")
+        self.caption.set_label(about)
 
     def show_installation(self, programs):
         """The rows about what is on this computer. The models are grey until their packages are there."""
@@ -845,6 +909,10 @@ class Window(Adw.ApplicationWindow):
         """Everything that is missing, in one go: packages, the GNOME extension, then the models."""
         if self.setup_job:
             return
+        # Will ours only run after a login? Then ask now, while the person is here, and not after the downloads.
+        if self.bridge_state in ("old", "outdated") or (self.bridge_state == "missing" and
+                                                        not self.gnome("GetExtensionInfo", config.EXTENSION.name)):
+            self.add_stand_in()
         command = f'"{SCRIPTS}/install-extension.sh"'
         self.queue, self.setup_error = [], ""
         log = config.HOME / "setup.log"      # what went wrong can be read, and sent, later
@@ -873,6 +941,9 @@ class Window(Adw.ApplicationWindow):
 
     def banner_action(self):
         if self.bridge_state == "old" and self.programs():
+            if not self.no_stand_in:
+                self.add_stand_in()
+                return
             Gio.bus_get_sync(Gio.BusType.SESSION).call(   # GNOME itself asks to confirm
                 "org.gnome.SessionManager", "/org/gnome/SessionManager", "org.gnome.SessionManager", "Logout",
                 GLib.Variant("(u)", (0,)), None, Gio.DBusCallFlags.NONE, -1, None, None)
@@ -1013,8 +1084,10 @@ class Window(Adw.ApplicationWindow):
         self.deaf.set_visible(False)
         self.set_button(on)
         key = self.settings["talk_key"].replace("<", "").replace(">", "+").title()
-        self.caption.set_label(tr(f"{key} pauses or resumes. Esc stops everything.",
-                                  f"{key} pausa ou continua. Esc para tudo."))
+        self.caption.set_label(tr("Move the mouse to stop me while I work. The shortcuts start at your next login.",
+                                  "Mexa o mouse para me parar enquanto trabalho. Os atalhos começam no seu próximo login.")
+                               if self.bridge_state == "standin" else
+                               tr(f"{key} pauses or resumes. Esc stops everything.", f"{key} pausa ou continua. Esc para tudo."))
         self.rose.set_mode("listening" if on else "idle")
         self.headline.set_label(tr("I'm listening", "Estou ouvindo") if on else tr("Paused", "Em pausa"))
 
