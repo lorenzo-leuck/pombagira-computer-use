@@ -51,3 +51,27 @@ class Eyes(Helper):
             return self._ask(do="dialog", pid=window["pid"])
         except RuntimeError:
             return None
+
+    # ---- for requests that wait for something (live.py)
+
+    def page(self, window, again=False, mark=None):
+        """Everything written in a window: {"mark", "lines"}. None when nothing changed since `mark`, or when it says nothing."""
+        return self._ask(do="page", pid=window["pid"], title=window["title"], again=again, mark=mark)
+
+    def boxes(self, window, numbers):
+        """Where numbered controls of page() are on the screen: {number: (left, top, right, bottom)}."""
+        r = window["rect"]
+        return {n: (r["x"] + x, r["y"] + y, r["x"] + x + w, r["y"] + y + h)
+                for n, x, y, w, h in self._ask(do="boxes", numbers=numbers, width=r["w"], height=r["h"])}
+
+    def place(self, window, number):
+        """Where a numbered control of page() is on the screen, after scrolling to it."""
+        r = window["rect"]
+        x, y = self._ask(do="place", n=number, width=r["w"], height=r["h"])
+        return r["x"] + x, r["y"] + y
+
+    def value(self, number):
+        return self._ask(do="value", n=number)
+
+    def push(self, number):
+        return self._ask(do="push", n=number)

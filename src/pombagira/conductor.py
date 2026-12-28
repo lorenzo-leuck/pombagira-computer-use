@@ -26,6 +26,7 @@ NO = {"no", "nope", "nao", "don t", "dont"}
 DOUBT = NO | {"but", "mas", "wait", "espera", "not", "nem", "stop", "para", "cancel", "cancela"}
 ASK_SECONDS = 30
 LONGEST = 150           # seconds one request may take, without the time spent asking. Then something hangs
+LIVE = 600              # the same for one that waits for something, without the time spent watching
 BREATH = 0.4            # no new words for this long: the last step of the sentence may start
 
 
@@ -125,9 +126,9 @@ class Conductor:
         """Ends a request that hangs, so the next one can run."""
         while not self.closed:
             time.sleep(1)
-            if self.asking:
+            if self.asking or self.agent.watching:
                 self.started_work = time.monotonic()
-            elif self.busy and time.monotonic() - max(self.started, self.started_work) > LONGEST:
+            elif self.busy and time.monotonic() - max(self.started, self.started_work) > (LIVE if self.agent.live else LONGEST):
                 self.say("(this took too long, so I stopped it)")
                 self.agent.stop()
                 self.started_work = time.monotonic()

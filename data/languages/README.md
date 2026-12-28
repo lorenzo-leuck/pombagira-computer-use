@@ -20,4 +20,5 @@ A phrase matches its words in order.
 | `routine` | asking to save or delete a routine |
 | `run`, `keep`, `this`, `called`, `with` | "run the routine X with Y" and "save this as a routine called X", understood with no model |
 | `save_buttons` | the name of the Save button in a save window |
+| `waits` | when, as soon as, if, before: the request may have to wait for something. Then the planner's model is asked whether it does |
 | `questions` | how a question starts: it gets an answer in words, so the second chance of a short request (`nearby.py`) leaves it alone |

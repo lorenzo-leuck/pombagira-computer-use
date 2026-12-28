@@ -211,6 +211,7 @@ your change and list them in the pull request:
 | `copy_paste` | copying from a page into the editor. `--pt` for Portuguese |
 | `save_dialog`, `confirm` | save windows, confirmation questions and "Did you mean…?" |
 | `meanwhile` | speaking again while a request runs, and repeating a request without the planner |
+| `watch` | requests that wait for something: a download, a free ticket, an answer, a price, a form with a deadline |
 | `memory`, `routines` | saving, using, reading back and deleting notes and routines |
 | `app`, `share`, `shortcut` | the app window, GNOME's sharing window and the Super+I shortcut |
 | `controls`, `desktop` | the talk key, yes and no answers, stopping, the clipboard, a second monitor |

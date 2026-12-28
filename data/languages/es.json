@@ -218,5 +218,6 @@
     "como",
     "dime",
     "explica"
-  ]
+  ],
+  "waits": ["cuando", "en cuanto", "hasta que", "despues de que", "tan pronto", "si el", "si la", "si los", "si las", "si alg*", "si aparece", "si llega", "espera", "vigila", "monitorea", "avisame", "antes de", "antes que", "plazo"]
 }

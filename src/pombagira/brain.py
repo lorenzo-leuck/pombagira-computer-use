@@ -184,12 +184,15 @@ class Brain:
         if self.available:
             threading.Thread(target=go, daemon=True).start()
 
-    def lines(self, turns, cancelled):
-        """Yields complete lines as they arrive. `turns` is [(role, text, image or None)]."""
+    def lines(self, turns, cancelled, effort=None, more=""):
+        """Yields complete lines as they arrive. `turns` is [(role, text, image or None)]. `more` is added to the instructions."""
         if not self.available:
             raise BrainError(f"no API key: set {self.settings['key_env']} in .env")
         chat = self.settings["api"] == "chat"
-        path, body = self._chat(turns) if chat else self._responses(turns)
+        how = (SYSTEM + "\n\n" + more,) if more else ()
+        path, body = self._chat(turns, *how) if chat else self._responses(turns, *how)
+        if effort and not chat:
+            body["reasoning"], body["max_output_tokens"] = {"effort": effort}, 4000      # thinking counts as output
         for attempt in (1, 2, 3):
             heard = False
             try:
@@ -202,12 +205,12 @@ class Brain:
                 if heard or attempt == 3 or cancelled.wait(0.4 * attempt):
                     raise
 
-    def once(self, system, text, cancelled):
+    def once(self, system, text, cancelled, image=None):
         """One short answer to one question, with its own instructions."""
         if not self.available:
             raise BrainError(f"no API key: set {self.settings['key_env']} in .env")
         chat = self.settings["api"] == "chat"
-        path, body = self._chat([("user", text, None)], system) if chat else self._responses([("user", text, None)], system)
+        path, body = self._chat([("user", text, image)], system) if chat else self._responses([("user", text, image)], system)
         if not chat:
             body["max_output_tokens"], body["prompt_cache_key"] = 300, "pombagira-dialog"
         for attempt in (1, 2):
@@ -218,7 +221,7 @@ class Brain:
                     raise
 
     def _stream(self, path, body, chat, cancelled):
-        buffer, self.cut = "", False
+        buffer, self.cut, self.wrote = "", False, False
         try:
             with self.client.stream("POST", path, json=body) as response:
                 if response.status_code != 200:
@@ -258,7 +261,10 @@ class Brain:
             return (choice.get("delta") or {}).get("content") or ""
         kind = event.get("type")
         if kind == "response.output_text.delta":
+            self.wrote = True
             return event["delta"]
+        if kind == "response.output_item.added" and self.wrote:
+            return "\n"          # a second message begins: its first command is a line of its own
         if kind in ("response.completed", "response.incomplete"):
             self.cut = kind == "response.incomplete"
             usage = event["response"].get("usage")

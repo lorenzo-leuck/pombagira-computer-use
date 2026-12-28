@@ -3,6 +3,7 @@
 import csv
 import difflib
 import io
+import re
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
 
@@ -46,6 +47,16 @@ def only_marks(image):
     grey = image.convert("L")
     back = grey.resize((max(1, grey.width // 4), max(1, grey.height // 4))).filter(ImageFilter.MedianFilter(9)).resize(grey.size)
     return ImageOps.invert(ImageChops.difference(grey, back).point(lambda v: min(255, int(v * 1.6))))
+
+
+def words_on(crop):
+    """The words on one button, or "". Signs such as an arrow beside them are left out."""
+    crop = crop.resize((crop.width * 3, crop.height * 3))
+    for prepare in (dark_on_light, only_marks):
+        words = [text for text, *_ in read(prepare(crop), 7) if re.search(r"\w\w|\d", text)]
+        if words:
+            return " ".join(words)[:60]
+    return ""
 
 
 def words_at(picture, x, y):

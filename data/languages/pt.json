@@ -322,5 +322,6 @@
     "me diga",
     "me conta",
     "explica"
-  ]
+  ],
+  "waits": ["quando", "assim que", "logo que", "ate que", "depois que", "caso", "se o", "se a", "se os", "se as", "se alg*", "se ele", "se ela", "se eu", "se aparecer", "se chegar", "se der", "espera", "espere", "aguarda", "aguarde", "vigia", "monitora", "fica de olho", "fique de olho", "me avisa", "me avise", "antes que", "antes de", "antes do", "antes da", "prazo"]
 }

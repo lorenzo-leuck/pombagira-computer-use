@@ -115,6 +115,7 @@ Press the same button to stop. This turns off the microphone and screen sharing,
 | **Memory** | "remember that I sign my emails with Best, Ana", "what do you remember?", "forget all" |
 | **Routines** | "save this as a routine called mornings", "run mornings" |
 | **Layouts** | arrange the windows by hand, then "save this layout as work" |
+| **Waiting** | "when the download finishes, open the calculator", "if the dollar falls below 5.20, press Buy" |
 
 <details>
 <summary><b>More details</b></summary>
@@ -137,6 +138,10 @@ Press the same button to stop. This turns off the microphone and screen sharing,
 - **Learning.** After a request worked twice with the same steps, it runs directly, with no planner: faster and at no cost.
   It learns only simple steps typed in your own words, never steps that depend on what is on the screen, change files or
   need your confirmation. If something is different, the planner takes over.
+- **Waiting.** It can watch a window for up to an hour. The watching runs on your computer: only when something that
+  may matter changes does the planner's provider get a very small question, about $0.0001 each. The next step is
+  prepared, so it acts one or two seconds after it happens. If somebody changes that button meanwhile, it thinks again
+  before pressing it. You can use other windows meanwhile. Steps that send, delete or pay still ask you.
 - **Dialogs.** When a dialog is open, what you say next applies to it: say the name of the button, or the value for
   the empty field. It never presses Save or Send unless you say so.
 
@@ -256,6 +261,8 @@ The other two models:
 - **GNOME on Wayland only.** KDE Plasma, Hyprland (Omarchy) and others do not work yet. Neither does the mouse model without
   an NVIDIA card.
 - **It needs the internet** for anything beyond simple commands, unless you run your own planner.
+- **Waiting works best in web pages.** There it reads all the text, also what is out of sight. In apps that do not say what is
+  written in them it compares pictures, which is slower and sees only what is on the screen. It cannot play games.
 - **It works on one shared screen at a time**, though it opens and places apps on all of them.
 
 Found another one? [Open an issue](https://github.com/lorenzo-leuck/pombagira-computer-use/issues) with the sentence you
@@ -268,6 +275,7 @@ said and what happened.
 - your request as text;
 - window titles, and the button names of the focused window. In a Chromium browser, also the names of the links, buttons and
   fields of the page on the screen;
+- for a request that waits for something, all the text of the watched window or page, also what is out of sight;
 - names of files that match a search, and the folder names at the top of your home folder;
 - your notes and the names of your routines;
 - a picture of the shared monitor, when it needs to look. Hide private windows on that monitor.

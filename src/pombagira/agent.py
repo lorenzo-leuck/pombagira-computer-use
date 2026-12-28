@@ -10,7 +10,7 @@ from pathlib import Path
 
 from vla_client.screen import ScreenPoint
 
-from . import config, dialogs, learned, nearby, notes, routines, system, words
+from . import config, dialogs, learned, live, nearby, notes, routines, system, words
 from .words import common as COMMON
 from .apps import Ambiguous, NotFound, normalize, resolve
 from .brain import Brain, BrainError, parse_line
@@ -141,6 +141,9 @@ class Agent:
         self.more, self.added = [], []     # said meanwhile: not yet seen by the planner, and all of it
         self.lines = None              # the queue of the reply being read
         self.aimed = False             # the mouse model chose where the last click went
+        self.watching = False          # waiting for something to happen on the screen (live.py)
+        self.live = False              # this request waits for something
+        self.deciding = None           # asks whether it does, while the planner already writes
         self.offered = False           # the second chance of this request is used up
         self.seen_names, self.seen_window = [], None      # what the last situation() listed, and where
         self.language = None           # of the last request whose language was clear
@@ -963,8 +966,12 @@ class Agent:
         self.thinking, self.taken = True, False
         try:
             return self._think(request, already)
+        except live.Needed:
+            self.live, self.repeatable = True, False
+            return live.Live(self, request, *self.first_words(request, already=already)).run()
         finally:
-            self.thinking = self.open_to_more = False
+            self.thinking = self.open_to_more = self.live = False
+            self.deciding = None
 
     def _think(self, request, already):
         self.offered = bool(already)       # a second chance is for requests where nothing was done yet
@@ -1001,6 +1008,7 @@ class Agent:
             learned.drop(plan)
             already = [*already, *ran]
             self.repeatable, self.tried = False, bool(ran)
+        self.decide(request)
         text, tongue = self.first_words(request, fixed and fixed[1], already)
         turns, image = [], None
         news = self.situation()
@@ -1039,6 +1047,19 @@ class Agent:
                 news += "\n" + SPOKE_AGAIN.format(more)
             news += f"\n{tongue}"
         raise GaveUp("I stopped: this took too many steps")
+
+    def decide(self, request):
+        """Asks whether the request has to wait for something, beside the planner. Only when it has a waiting word."""
+        self.deciding = None
+        if words.has("waits", request):
+            answer = []
+            asking = threading.Thread(target=lambda: answer.append(live.needs(request, self.brain, self.cancelled)), daemon=True)
+            asking.start()
+
+            def decided():
+                asking.join(3)
+                return answer == [True]
+            self.deciding = decided
 
     def first_words(self, request, fixed=None, already=()):
         """What the planner reads first, before the state of the desktop. Returns (text, language line)."""
@@ -1226,11 +1247,11 @@ class Agent:
         finally:
             over.reply.set()       # whatever the model still writes is not wanted
 
-    def stream(self, turns, lines, over):
+    def stream(self, turns, lines, over, **how):
         """Asks the planner in the background. Its lines arrive in `lines`, then an error or None."""
         def go():
             try:
-                for line in self.brain.lines(turns, over):
+                for line in self.brain.lines(turns, over, **how):
                     lines.put(line)
             except Exception as e:
                 lines.put(e)
@@ -1243,6 +1264,11 @@ class Agent:
         while True:
             line = lines.get()
             self.check()
+            if self.deciding:
+                decided, self.deciding = self.deciding, None
+                if decided():
+                    raise live.Needed()        # before anything of this reply runs
+                self.check()
             if self.more:
                 return said, results + ["(the rest of your reply was skipped)"], None, False
             if line is None:

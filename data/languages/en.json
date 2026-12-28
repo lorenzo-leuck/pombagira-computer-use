@@ -214,5 +214,6 @@
     "did",
     "can i",
     "explain"
-  ]
+  ],
+  "waits": ["when", "whenever", "once", "as soon as", "until", "if", "after", "the moment", "wait for", "watch", "monitor", "keep an eye", "let me know", "before", "deadline"]
 }
